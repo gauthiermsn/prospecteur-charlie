@@ -137,3 +137,19 @@ def etablissement_le_plus_proche(entreprise: dict, lat: float, lon: float,
         if d <= rayon and (meilleur is None or d < meilleur[1]):
             meilleur = (etab, d)
     return meilleur
+
+
+async def compter_zone(client: httpx.AsyncClient, rythme: Rythme, lat: float, lon: float,
+                       rayon: int, code: str) -> int:
+    """Nombre d'unités légales d'un code NAF dans le cercle (une seule requête). Lève CodeRefuse."""
+    params = {"lat": f"{lat:.6f}", "long": f"{lon:.6f}", "radius": rayon,
+              "activite_principale": code, "per_page": 1, "page": 1}
+    reponse = await obtenir(client, rythme, URL_NEAR_POINT, params, "Le registre des entreprises")
+    if reponse.status_code == 400:
+        raise CodeRefuse(f"Le registre refuse le code {code}")
+    if reponse.status_code != 200:
+        raise ErreurRegistre(f"Le registre des entreprises a répondu par une erreur {reponse.status_code}.")
+    try:
+        return int(reponse.json().get("total_results") or 0)
+    except (ValueError, TypeError):
+        return 0

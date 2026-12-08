@@ -47,3 +47,20 @@ ne te va pas.
    médecins, dentistes, pharmacies ; « Chefs d'entreprise » propose aussi les bureaux
    d'ingénierie (clients directs).
 10. **Sans spécialité** : notaires et experts-comptables proposés par défaut.
+
+## Étape 7 : écrans branchés
+
+11. **Cabinet supprimé** : toutes ses données sont effacées, mais son SIREN est gardé
+    dans une liste d'exclusion pour qu'une nouvelle recherche ne le remette pas dans
+    tes prospects (sinon il reviendrait à chaque relance). C'est une donnée d'entreprise,
+    pas de personne. Autre option : ne rien garder du tout (il reviendrait).
+12. **Estimation de l'écran 1** : c'est le total du registre pour les codes NAF cochés,
+    AVANT tri (fermés, associations, refus, et pour les notaires et avocats, toute
+    l'activité juridique 69.10). Le chiffre est donc plus haut que le nombre final.
+    Autre option : ne pas afficher d'estimation, ou faire la recherche complète.
+13. **app/donnees_fictives.py** n'est plus utilisé par l'application. Je ne l'ai pas
+    supprimé (consigne). Tu peux décider de le supprimer.
+14. **Une seule recherche à la fois** (plus simple et plus poli envers les sites).
+15. **Le navigateur de contrôle n'était pas disponible cette nuit** : les écrans sont
+    testés automatiquement (réponses, données, JavaScript valide) mais je n'ai pas pu
+    les regarder. À vérifier à l'œil demain (voir docs/RAPPORT-NUIT.md).

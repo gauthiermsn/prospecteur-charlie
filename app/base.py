@@ -229,6 +229,35 @@ CREATE TABLE IF NOT EXISTS liens_linkedin (
     PRIMARY KEY (siren, prenom, nom)
 );
 
+-- Étapes 7 et 8 : le suivi du CGP. Une relance de recherche ne touche JAMAIS ces tables.
+CREATE TABLE IF NOT EXISTS suivi (
+    siren       TEXT PRIMARY KEY REFERENCES cabinets(siren) ON DELETE CASCADE,
+    statut      TEXT NOT NULL DEFAULT 'À contacter',   -- À contacter, Contacté, RDV pris, Pas intéressé
+    date_rdv    TEXT,                   -- AAAA-MM-JJ ou AAAA-MM-JJTHH:MM
+    modifie_le  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS notes (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    siren     TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    texte     TEXT NOT NULL,
+    cree_le   TEXT NOT NULL
+);
+
+-- Cabinets retirés par le CGP : seul le SIREN reste, pour qu'une relance ne les remette pas.
+CREATE TABLE IF NOT EXISTS exclusions (
+    siren       TEXT PRIMARY KEY,
+    raison      TEXT NOT NULL,
+    retire_le   TEXT NOT NULL
+);
+
+-- Réglages simples (ville et site du cabinet, spécialités…). Jamais de clé ici.
+CREATE TABLE IF NOT EXISTS reglages (
+    cle         TEXT PRIMARY KEY,
+    valeur      TEXT,
+    modifie_le  TEXT NOT NULL
+);
+
 -- Vérifications Reoon consommées (crédits de la clé du CGP)
 CREATE TABLE IF NOT EXISTS utilisation_reoon (
     mois          TEXT PRIMARY KEY,     -- AAAA-MM

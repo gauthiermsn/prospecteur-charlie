@@ -2,55 +2,129 @@
 {% block titre_onglet %}Réglages{% endblock %}
 
 {% block contenu %}
-<header class="entete">
-  <div>
-    <p class="surtitre">Une seule fois</p>
-    <h1 class="titre">Réglages, <em>rien d'obligatoire.</em></h1>
-    <p class="sous-titre">L'outil marche sans rien régler. Ces options améliorent les résultats.</p>
+<script>window.REGLAGES = {{ etat | tojson }};</script>
+
+<div x-data="reglages()">
+  <header class="entete">
+    <div>
+      <p class="surtitre">Une seule fois</p>
+      <h1 class="titre">Réglages, <em>rien d'obligatoire.</em></h1>
+      <p class="sous-titre">L'outil marche sans rien régler. Ces options améliorent les résultats.</p>
+    </div>
+  </header>
+
+  <div class="grille-2">
+    <section class="panneau">
+      <h2 class="panneau-titre">Vérification des e-mails</h2>
+      <p class="texte-panneau">Sans clé, les adresses restent « publiée », « générale » ou « déduite ». Avec une clé Reoon, elles deviennent « vérifiée », « risquée » ou « invalide ».</p>
+      <label class="etiquette-champ" for="cle-reoon">Clé Reoon (option)</label>
+      <form class="ligne-champ" @submit.prevent="enregistrerCle('reoon')">
+        <input class="champ" id="cle-reoon" type="password" x-model="saisie.reoon" placeholder="Collez votre clé" autocomplete="off">
+        <button class="bouton bouton-plein" type="submit">Enregistrer</button>
+      </form>
+      <p class="etat-ok" x-text="'● Clé : ' + r.cles.reoon + (r.cles.reoon !== 'aucune' ? ' · gardée dans le coffre Windows' : '')"></p>
+      <p class="aide" x-text="r.utilisation.reoon + ' vérification(s) utilisée(s) ce mois-ci'"></p>
+      <button type="button" class="lien-ambre" x-show="r.cles.reoon !== 'aucune'" @click="effacerCle('reoon')">Retirer la clé</button>
+    </section>
+
+    <section class="panneau">
+      <h2 class="panneau-titre">Recherche des sites web</h2>
+      <p class="texte-panneau">Le registre officiel ne donne pas les sites. L'outil les cherche d'abord gratuitement (carte libre OpenStreetMap, adresse devinée puis vérifiée). Une clé Serper en trouve beaucoup plus, et trouve les liens LinkedIn des décideurs.</p>
+      <label class="etiquette-champ" for="cle-serper">Clé Serper (option)</label>
+      <form class="ligne-champ" @submit.prevent="enregistrerCle('serper')">
+        <input class="champ" id="cle-serper" type="password" x-model="saisie.serper" placeholder="Collez votre clé" autocomplete="off">
+        <button class="bouton bouton-plein" type="submit">Enregistrer</button>
+      </form>
+      <p class="etat-ok" x-text="'● Clé : ' + r.cles.serper + (r.cles.serper !== 'aucune' ? ' · gardée dans le coffre Windows' : '')"></p>
+      <p class="aide" x-text="r.utilisation.serper + ' recherche(s) utilisée(s) ce mois-ci'"></p>
+      <button type="button" class="lien-ambre" x-show="r.cles.serper !== 'aucune'" @click="effacerCle('serper')">Retirer la clé</button>
+    </section>
+
+    <section class="panneau">
+      <h2 class="panneau-titre">Votre cabinet</h2>
+      <form @submit.prevent="enregistrerCabinet()">
+        <div class="champs-2">
+          <div>
+            <label class="etiquette-champ" for="ville-cabinet">Ville du cabinet</label>
+            <input class="champ" id="ville-cabinet" type="text" x-model="r.ville_cabinet" placeholder="Ex. : Lille">
+          </div>
+          <div>
+            <label class="etiquette-champ" for="site-cabinet">Site</label>
+            <input class="champ" id="site-cabinet" type="text" x-model="r.site_cabinet" placeholder="votre-cabinet.fr">
+          </div>
+        </div>
+        <button class="bouton" type="submit" style="margin-top: 10px;">Enregistrer</button>
+      </form>
+      <p class="aide">Sert à proposer vos spécialités et la ville par défaut.</p>
+    </section>
+
+    <section class="panneau">
+      <h2 class="panneau-titre">Vos données</h2>
+      <p class="texte-panneau">Tout est enregistré sur cet ordinateur, dans un seul fichier. Rien n'est envoyé à Charlie Club ni à une IA.</p>
+      <p class="aide" x-text="r.cabinets + ' cabinet(s) · ' + r.taille_mo + ' Mo · ' + r.dossier"></p>
+      <form class="ligne-champ" @submit.prevent="changerDossier()">
+        <input class="champ" type="text" x-model="dossier" aria-label="Dossier de données" placeholder="C:\Users\vous\Documents\Prospecteur">
+        <button class="bouton" type="submit">Changer de dossier</button>
+      </form>
+      <div class="boutons" style="margin-top: 10px;">
+        <button class="bouton" type="button" @click="ouvrir()">Ouvrir le dossier</button>
+        <button class="bouton" type="button" @click="sauvegarder()">Sauvegarder</button>
+        <button class="bouton bouton-ambre" type="button" @click="sansSuite()">Supprimer les contacts sans suite depuis 6 mois ({{ sans_suite }})</button>
+      </div>
+    </section>
   </div>
-</header>
-
-<div class="grille-2">
-  <section class="panneau">
-    <h2 class="panneau-titre">Vérification des e-mails</h2>
-    <p class="texte-panneau">Sans clé, les adresses devinées restent marquées « deviné ». Avec une clé Reoon (600 vérifications gratuites par mois), elles deviennent « vérifié » ou « invalide ».</p>
-    <label class="etiquette-champ" for="cle-reoon">Clé Reoon</label>
-    {# Valeur fictive pour montrer l'état « clé enregistrée » de la maquette #}
-    <input class="champ" id="cle-reoon" type="password" value="exemple-fictif" autocomplete="off">
-    <p class="etat-ok">● Clé valide · gardée dans le coffre Windows · 412 vérifications restantes ce mois-ci</p>
-  </section>
-
-  <section class="panneau">
-    <h2 class="panneau-titre">Recherche des sites web</h2>
-    <p class="texte-panneau">Le registre officiel ne donne pas les sites. L'outil les cherche d'abord gratuitement sur la carte libre. Une clé Serper (2 500 recherches offertes) en trouve beaucoup plus.</p>
-    <label class="etiquette-champ" for="cle-serper">Clé Serper (option)</label>
-    <input class="champ" id="cle-serper" type="password" placeholder="Collez votre clé" autocomplete="off">
-    <p class="aide">Sans clé : environ 1 site sur 2 trouvé (à mesurer).</p>
-  </section>
-
-  <section class="panneau">
-    <h2 class="panneau-titre">Votre cabinet</h2>
-    <div class="champs-2">
-      <div>
-        <label class="etiquette-champ" for="ville-cabinet">Ville du cabinet</label>
-        <input class="champ" id="ville-cabinet" type="text" value="Lille">
-      </div>
-      <div>
-        <label class="etiquette-champ" for="site-cabinet">Site</label>
-        <input class="champ" id="site-cabinet" type="text" value="thomas-patrimoine.test">
-      </div>
-    </div>
-    <p class="aide">Sert à proposer vos spécialités et la ville par défaut.</p>
-  </section>
-
-  <section class="panneau">
-    <h2 class="panneau-titre">Vos données</h2>
-    <p class="texte-panneau">Tout est enregistré sur cet ordinateur, dans un seul fichier. Rien n'est envoyé à Charlie Club ni à une IA.</p>
-    <div class="boutons">
-      <button class="bouton" type="button" @click="bientot()">Ouvrir le dossier</button>
-      <button class="bouton" type="button" @click="bientot()">Sauvegarder</button>
-      <button class="bouton bouton-ambre" type="button" @click="bientot()">Supprimer les contacts sans suite depuis 6 mois</button>
-    </div>
-  </section>
 </div>
+
+<script>
+  function reglages() {
+    return {
+      r: window.REGLAGES,
+      saisie: { reoon: "", serper: "" },
+      dossier: window.REGLAGES.dossier,
+      async enregistrerCle(nom) {
+        try {
+          const reponse = await api("POST", "/api/reglages/cle/" + nom, { cle: this.saisie[nom] });
+          this.r.cles[nom] = reponse.etat;
+          this.saisie[nom] = "";   // la clé n'est jamais réaffichée
+          this.$dispatch("message", "Clé enregistrée dans le coffre Windows.");
+        } catch (e) { this.$dispatch("message", e.message); }
+      },
+      async effacerCle(nom) {
+        if (!confirm("Retirer cette clé du coffre Windows ?")) return;
+        try { this.r.cles[nom] = (await api("DELETE", "/api/reglages/cle/" + nom)).etat; }
+        catch (e) { this.$dispatch("message", e.message); }
+      },
+      async enregistrerCabinet() {
+        try {
+          await api("POST", "/api/reglages/cabinet", { ville: this.r.ville_cabinet, site: this.r.site_cabinet });
+          this.$dispatch("message", "Enregistré.");
+        } catch (e) { this.$dispatch("message", e.message); }
+      },
+      async changerDossier() {
+        if (!confirm("Utiliser ce dossier pour vos données ? Vos données actuelles y seront copiées (l'ancien fichier est gardé).")) return;
+        try {
+          const reponse = await api("POST", "/api/reglages/dossier", { dossier: this.dossier });
+          this.$dispatch("message", "Dossier changé : " + reponse.dossier);
+          setTimeout(() => location.reload(), 1200);
+        } catch (e) { this.$dispatch("message", e.message); }
+      },
+      async ouvrir() {
+        try { await api("POST", "/api/reglages/ouvrir-dossier"); } catch (e) { this.$dispatch("message", e.message); }
+      },
+      async sauvegarder() {
+        try { this.$dispatch("message", "Sauvegarde faite : " + (await api("POST", "/api/reglages/sauvegarde")).fichier); }
+        catch (e) { this.$dispatch("message", e.message); }
+      },
+      async sansSuite() {
+        if (!confirm("Supprimer définitivement les cabinets sans RDV et sans changement depuis 6 mois ({{ sans_suite }}) ? "
+                     + "Leurs données, leur suivi et leurs notes seront effacés.")) return;
+        try {
+          const reponse = await api("POST", "/api/reglages/sans-suite", { confirmation: true });
+          this.$dispatch("message", reponse.supprimes + " cabinet(s) supprimé(s).");
+          setTimeout(() => location.reload(), 1200);
+        } catch (e) { this.$dispatch("message", e.message); }
+      },
+    };
+  }
+</script>
 {% endblock %}

@@ -2,10 +2,8 @@
 {% block titre_onglet %}Mes prospects{% endblock %}
 
 {% block contenu %}
-{# Les données du tableau, données à Alpine (le suivi reste en mémoire pour l'étape 1) #}
 <script>
   window.CABINETS = {{ cabinets | tojson }};
-  window.FIABILITES = {{ FIABILITES | tojson }};
   window.STATUTS = {{ STATUTS | tojson }};
 </script>
 
@@ -13,12 +11,18 @@
   <header class="entete">
     <div>
       <p class="surtitre">Mes prospects</p>
-      <h1 class="titre">{{ cabinets | length }} prospects, <em>autour de Lille.</em></h1>
+      {% if cabinets %}
+      <h1 class="titre">{{ cabinets | length }} prospects{% if derniere %}, <em>autour de {{ derniere.ville }}.</em>{% endif %}</h1>
       <p class="sous-titre">Du plus proche au plus loin, les plus anciens d'abord. Vous contactez, vous notez le suivi.</p>
+      {% else %}
+      <h1 class="titre">Aucun prospect <em>pour l'instant.</em></h1>
+      <p class="sous-titre">Lancez une recherche : les premiers cabinets apparaissent ici en quelques minutes.</p>
+      {% endif %}
     </div>
     <div class="boutons">
+      {% if en_cours %}<a class="bouton" href="/recherche-en-cours?n={{ en_cours.numero }}">Recherche en cours…</a>{% endif %}
       <a class="bouton" href="/">Nouvelle recherche</a>
-      <button class="bouton bouton-plein" type="button" @click="bientot('L\'export Excel arrive à l\'étape 8.')">Exporter en Excel</button>
+      {% if cabinets %}<a class="bouton bouton-plein" href="/export.xlsx">Exporter en Excel</a>{% endif %}
     </div>
   </header>
 
@@ -42,12 +46,12 @@
       <span>Cabinet · signaux</span><span>Décideur</span><span>Téléphone · e-mail</span><span>Contexte</span><span>Suivi</span>
     </div>
 
-    <template x-for="c in visibles" :key="c.id">
-      <div class="ligne ligne-cabinet" @click="location.href = '/cabinet/' + c.id">
+    <template x-for="c in visibles" :key="c.siren">
+      <div class="ligne ligne-cabinet" @click="location.href = '/cabinet/' + c.siren">
         <div class="col-cabinet">
-          <a :href="'/cabinet/' + c.id" style="text-decoration: none;" @click.stop><strong x-text="c.nom"></strong></a>
-          <small x-text="c.metier + ' · ' + c.ville + ' · ' + c.distance_km + ' km'"></small>
-          <small class="type-cible" x-text="c.type"></small>
+          <a :href="'/cabinet/' + c.siren" style="text-decoration: none;" @click.stop><strong x-text="c.nom"></strong></a>
+          <small x-text="[c.metier, c.ville, c.distance_km !== null ? String(c.distance_km).replace('.', ',') + ' km' : ''].filter(Boolean).join(' · ')"></small>
+          <small class="type-cible" x-text="c.type + (c.refus_prospection ? ' · refuse la prospection' : '')"></small>
           <small class="signaux-ligne" x-text="c.signaux.join(' · ')"></small>
         </div>
         <div class="col-decideur">
@@ -55,20 +59,20 @@
           <small x-text="c.decideur_titre"></small>
         </div>
         <div class="col-contact">
-          <span class="tel" x-text="c.telephone"></span>
+          <span class="tel" x-text="c.telephone || 'téléphone non publié'"></span>
           <span class="email" x-show="c.email">
             <span x-text="c.email"></span>
-            <span :class="'fiab-' + FIABILITES[c.email_fiabilite]?.[1]" x-text="'● ' + FIABILITES[c.email_fiabilite]?.[0]"></span>
+            <span :class="'fiab-' + c.email_couleur" x-text="'● ' + c.email_fiabilite"></span>
           </span>
-          <span class="email" x-show="!c.email">non trouvé</span>
+          <span class="email" x-show="!c.email" x-text="c.etat_site === 'à chercher' || c.etat_site === 'trouvé' ? 'site pas encore lu' : 'e-mail non trouvé'"></span>
         </div>
         <div class="col-contexte"><small x-text="c.contexte_court"></small></div>
         <div class="col-suivi" @click.stop>
-          <select class="selecteur" x-model="c.suivi" aria-label="Suivi"
+          <select class="selecteur" aria-label="Suivi" @change="changer(c, $event.target.value)"
                   :class="{ rdv: c.suivi === 'RDV pris', non: c.suivi === 'Pas intéressé' }">
             <template x-for="s in STATUTS" :key="s">
               <option :value="s" :selected="c.suivi === s"
-                      x-text="s === 'RDV pris' && c.date_rdv_courte ? 'RDV le ' + c.date_rdv_courte : s"></option>
+                      x-text="s === 'RDV pris' && c.date_rdv ? 'RDV le ' + dateCourte(c.date_rdv) : s"></option>
             </template>
           </select>
         </div>
@@ -78,13 +82,22 @@
     <p class="vide" x-show="visibles.length === 0" x-cloak>Aucun prospect ne correspond.</p>
   </div>
 
-  <p class="aide" style="margin-top: 14px;">Cliquez sur un cabinet pour voir sa fiche. Toutes les données de cette maquette sont fictives.</p>
+  {% if derniere and restants and not en_cours %}
+  <div class="boutons" style="margin-top: 14px;">
+    <button class="bouton" type="button" @click="plus({{ derniere.id }})">150 de plus ({{ restants }} restants autour de {{ derniere.ville }})</button>
+  </div>
+  {% endif %}
+  <p class="aide" style="margin-top: 14px;">Cliquez sur un cabinet pour voir sa fiche. Votre suivi est enregistré sur cet ordinateur, et une nouvelle recherche ne le modifie jamais.</p>
 </div>
 
 <script>
   // Enlève accents et majuscules pour que « barœul » trouve « Barœul » et « etude » trouve « Étude »
   function simplifier(texte) {
     return (texte || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").toLowerCase();
+  }
+  function dateCourte(iso) {
+    const [a, m, j] = iso.slice(0, 10).split("-");
+    return j + "/" + m;
   }
 
   function tableauProspects() {
@@ -99,7 +112,7 @@
         ...metiers.map(m => ({ id: "metier:" + m, libelle: m + " · " + cabinets.filter(c => c.metier === m).length })),
         ...[["Prescripteur", "Prescripteurs"], ["Client direct", "Clients directs"]].map(([t, pluriel]) =>
             ({ id: "type:" + t, libelle: pluriel + " · " + cabinets.filter(c => c.type === t).length })),
-        { id: "verifie", libelle: "E-mail vérifié" },
+        { id: "verifie", libelle: "E-mail vérifié · " + cabinets.filter(c => c.email_verifie).length },
       ],
       compter(statut) { return this.cabinets.filter(c => c.suivi === statut).length; },
       get visibles() {
@@ -107,10 +120,28 @@
         return this.cabinets.filter(c => {
           if (this.filtre.startsWith("metier:") && c.metier !== this.filtre.slice(7)) return false;
           if (this.filtre.startsWith("type:") && c.type !== this.filtre.slice(5)) return false;
-          if (this.filtre === "verifie" && c.email_fiabilite !== "verifie") return false;
+          if (this.filtre === "verifie" && !c.email_verifie) return false;
           if (!cherche) return true;
           return simplifier([c.nom, c.ville, c.metier, c.decideur, c.signaux.join(" ")].join(" ")).includes(cherche);
         });
+      },
+      async changer(c, statut) {
+        const avant = c.suivi;
+        c.suivi = statut;
+        try {
+          const r = await api("PUT", "/api/cabinets/" + c.siren + "/suivi", { statut: statut, date_rdv: c.date_rdv });
+          c.date_rdv = r.date_rdv;
+          if (statut === "RDV pris" && !r.date_rdv) this.$dispatch("message", "Ajoutez la date du rendez-vous sur la fiche.");
+        } catch (e) {
+          c.suivi = avant;
+          this.$dispatch("message", e.message);
+        }
+      },
+      async plus(rechercheId) {
+        try {
+          const r = await api("POST", "/api/recherches/" + rechercheId + "/plus", {});
+          location.href = "/recherche-en-cours?n=" + r.numero;
+        } catch (e) { this.$dispatch("message", e.message); }
       },
     };
   }

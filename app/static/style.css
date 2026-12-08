@@ -1,5 +1,20 @@
 /* Prospecteur Charlie — style Charlie Club */
 
+/* Polices copiées dans le projet (licence SIL Open Font License 1.1, voir NOTICE) */
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("fonts/instrument-serif-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   --fond: #07100c;
   --menu: #0a1611;
@@ -576,3 +591,19 @@ textarea.champ { resize: vertical; min-height: 70px; }
   .etape { grid-template-columns: 26px 1fr; }
   .etape .compte { grid-column: 2; text-align: left; }
 }
+
+/* ---------- Étape 7 : écrans branchés ---------- */
+
+.source-info { display: block; color: var(--discret); font-size: 12px; margin-top: 2px; }
+.source-info a { color: var(--discret); }
+.non-publie { color: var(--discret); font-style: italic; }
+.lien-profil { margin: 10px 0 0; font-size: 14px; }
+.lien-profil a { color: var(--accent); }
+.case { display: flex; gap: 8px; align-items: center; margin-top: 10px; cursor: pointer; }
+.case input { accent-color: var(--accent); }
+.erreur-texte { color: var(--rouge); margin: 12px 0 0; }
+.avertissements { color: var(--ambre); font-size: 13px; margin: 12px 0 0; padding-left: 18px; }
+.etape.erreur .rond { border-color: var(--rouge); color: var(--rouge); }
+.bouton:disabled { opacity: 0.6; cursor: wait; }
+.rappel p { margin: 0 0 10px; }
+.note .lien-ambre { font-size: 12px; }

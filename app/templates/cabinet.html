@@ -1,9 +1,15 @@
 {% extends "base.html" %}
-{% block titre_onglet %}{{ cabinet.nom }}{% endblock %}
+{% block titre_onglet %}{{ f.nom }}{% endblock %}
+
+{% macro source(element) -%}
+  {%- if element.url -%}<a href="{{ element.url }}" target="_blank" rel="noopener noreferrer">{{ element.source or "source" }}</a>
+  {%- else -%}{{ element.source }}{%- endif -%}
+  {%- if element.date %} · {{ element.date[:10] }}{% endif -%}
+{%- endmacro %}
 
 {% block contenu %}
 <script>
-  window.CABINET = {{ {"suivi": cabinet.suivi, "date_rdv": cabinet.date_rdv, "notes": cabinet.notes} | tojson }};
+  window.CABINET = {{ {"siren": f.siren, "suivi": suivi.statut, "date_rdv": suivi.date_rdv, "notes": suivi.notes} | tojson }};
 </script>
 
 <div x-data="ficheCabinet()">
@@ -11,11 +17,13 @@
 
   <header class="entete fiche-entete">
     <div>
-      <p class="surtitre">{{ cabinet.type }} · {{ cabinet.metier }} · {{ cabinet.ville }} · {{ cabinet.distance_km }} km</p>
-      <h1 class="titre">{{ cabinet.nom }}</h1>
+      <p class="surtitre">{{ type_affiche }} · {{ metier }} · SIREN {{ f.siren }}</p>
+      <h1 class="titre">{{ f.nom }}</h1>
       <div class="pastilles">
-        {% for e in cabinet.etiquettes %}<span class="signal">{{ e }}</span>{% endfor %}
-        {% if cabinet.etiquette_neutre %}<span class="signal signal-neutre">{{ cabinet.etiquette_neutre }}</span>{% endif %}
+        {% for s in f.signaux %}
+        <span class="signal {{ 'signal-neutre' if s.valeur.startswith('aucun') }}" title="{{ s.detail }}">{{ s.valeur }}</span>
+        {% endfor %}
+        {% if refus %}<span class="signal signal-neutre">a refusé la prospection commerciale (registre)</span>{% endif %}
       </div>
     </div>
   </header>
@@ -25,39 +33,68 @@
       <section class="panneau">
         <h2 class="panneau-titre">Contexte</h2>
         <dl class="contexte">
-          {% for libelle, valeur in cabinet.contexte %}
-          <div><dt>{{ libelle }}</dt><dd class="{{ 'non-publie' if valeur == 'non publiée' }}">{{ valeur }}</dd></div>
+          {% for i in f.infos %}
+          <div>
+            <dt>{{ i.libelle }}</dt>
+            <dd class="{{ 'non-publie' if not i.publiee }}">{{ i.valeur }}
+              {% if i.publiee and i.source %}<small class="source-info">{{ source(i) }}</small>{% endif %}
+            </dd>
+          </div>
           {% endfor %}
+          <div>
+            <dt>Site web</dt>
+            <dd>{% if f.site.url %}<a href="{{ f.site.url }}" target="_blank" rel="noopener noreferrer">{{ f.site.valeur }}</a>{% else %}<span class="non-publie">{{ f.site.valeur }}</span>{% endif %}
+              {% if f.site.source %}<small class="source-info">{{ f.site.source }}{% if f.site.date %} · {{ f.site.date[:10] }}{% endif %}</small>{% endif %}
+            </dd>
+          </div>
         </dl>
-        <p class="etiquette-champ">Ce que dit son site</p>
-        <p class="situation">{{ cabinet.presentation or "non publiée (site pas encore lu)" }}</p>
       </section>
 
       <section class="panneau">
         <h2 class="panneau-titre">Les personnes</h2>
-        {% for p in cabinet.personnes %}
+        {% for p in f.decideurs %}
         <div class="personne">
-          <div><strong>{{ p.nom }}</strong><small>{{ p.titre }}</small></div>
-          <div>
-            {% if p.email %}
-              <span class="email">{{ p.email }}</span>
-              {% set f = FIABILITES[p.fiabilite] %}
-              <small class="fiab-{{ f[1] }}">● {{ f[0] }}</small>
-            {% else %}
-              <small>e-mail non trouvé</small>
-            {% endif %}
-          </div>
-          <span class="tel">{{ p.telephone or "—" }}</span>
+          <div><strong>{{ p.valeur }}</strong><small>{{ p.detail }}</small></div>
+          <div><small class="source-info">{{ source(p) }}</small></div>
         </div>
         {% endfor %}
+        {% if f.dirigeants %}
+        <p class="etiquette-champ">Dirigeants au registre officiel</p>
+        {% for d in f.dirigeants %}
+        <div class="personne">
+          <div><strong>{{ d.valeur }}</strong><small>{{ d.detail }}</small></div>
+          <div><small class="source-info">{{ source(d) }}</small></div>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% if not f.decideurs and not f.dirigeants %}<p class="non-publie">Aucune personne publiée.</p>{% endif %}
+        {% for l in f.linkedin %}
+        <p class="lien-profil">LinkedIn de {{ l.detail }} : <a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">ouvrir le profil</a>
+          <small class="source-info">trouvé par {{ l.source }} · {{ l.date[:10] }}</small></p>
+        {% endfor %}
+      </section>
+
+      <section class="panneau">
+        <h2 class="panneau-titre">Téléphones et e-mails</h2>
+        {% for t in f.telephones %}
+        <div class="personne">
+          <div><span class="tel">{{ t.valeur }}</span><small>{{ t.detail }}</small></div>
+          <div><small class="source-info">{{ source(t) }}</small></div>
+        </div>
+        {% else %}<p class="non-publie">Téléphone non publié.</p>{% endfor %}
+        {% for e in f.emails %}
+        <div class="personne">
+          <div><span class="email">{{ e.valeur }}</span><small class="fiab-{{ couleur(e.detail) }}">● {{ e.detail }}</small></div>
+          <div><small class="source-info">{{ source(e) }}</small></div>
+        </div>
+        {% else %}<p class="non-publie">E-mail non publié.</p>{% endfor %}
       </section>
 
       <section class="panneau sources">
         <h2 class="panneau-titre">Sources</h2>
-        {% for s in cabinet.sources %}
-        <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.texte }}</a>
-        {% endfor %}
-        <p>Lu le {{ cabinet.lu_le }}. Adresse {{ cabinet.adresse }}.</p>
+        <a href="{{ fiche_registre }}" target="_blank" rel="noopener noreferrer">Fiche au registre officiel (annuaire des entreprises)</a>
+        {% if f.site.url %}<a href="{{ f.site.url }}" target="_blank" rel="noopener noreferrer">Site du cabinet</a>{% endif %}
+        <p>Registre lu le {{ f.lu_le[:10] }}. Chaque information indique sa source et sa date. Rien n'est inventé.</p>
       </section>
     </div>
 
@@ -68,33 +105,43 @@
           {% for s in STATUTS %}
           <button type="button" class="bouton" :class="{ choisi: suivi === {{ s | tojson | forceescape }} }"
                   :aria-pressed="suivi === {{ s | tojson | forceescape }}"
-                  @click="suivi = {{ s | tojson | forceescape }}">{{ s }}</button>
+                  @click="changer({{ s | tojson | forceescape }})">{{ s }}</button>
           {% endfor %}
         </div>
-        <div x-show="suivi === 'RDV pris'">
+        <div x-show="suivi === 'RDV pris'" x-cloak>
           <label class="etiquette-champ" for="date-rdv">Date du rendez-vous</label>
-          <input class="champ" id="date-rdv" type="text" x-model="dateRdv" placeholder="Ex. : 15 décembre 2026, 9 h 30">
+          <input class="champ" id="date-rdv" type="datetime-local" x-model="dateRdv" @change="changer(suivi)">
         </div>
       </section>
 
       <section class="panneau">
         <h2 class="panneau-titre">Notes</h2>
-        <template x-for="(n, i) in notes" :key="i">
-          <div class="note"><small x-text="n.date"></small><p x-text="n.texte"></p></div>
+        <template x-for="n in notes" :key="n.id">
+          <div class="note">
+            <small x-text="dateLisible(n.cree_le)"></small>
+            <p x-text="n.texte"></p>
+            <button type="button" class="lien-ambre" @click="supprimerNote(n)">Effacer</button>
+          </div>
         </template>
         <textarea class="champ" x-model="nouvelleNote" placeholder="Ajouter une note…" aria-label="Nouvelle note"></textarea>
         <button class="bouton bouton-plein" type="button" style="margin-top: 10px;" @click="ajouterNote()">Ajouter</button>
       </section>
 
-      <p class="panneau rappel">
-        Au premier contact, indiquez d'où vient l'adresse (site du cabinet) et proposez de ne plus être recontacté.
-        <button type="button" class="lien-ambre" @click="bientot('La suppression arrive à l\'étape 8.')">Supprimer ce cabinet de ma liste</button>
-      </p>
+      <div class="panneau rappel">
+        <p><strong>Avant le premier contact :</strong> indiquez d'où vient l'adresse (par exemple « trouvée sur le site de votre cabinet »
+          ou « annuaire officiel des entreprises ») et proposez de ne plus être recontacté.
+          Prospection entre professionnels uniquement.</p>
+        <button type="button" class="lien-ambre" @click="supprimer()">Supprimer ce cabinet de ma liste</button>
+      </div>
     </div>
   </div>
 </div>
 
 <script>
+  function dateLisible(iso) {
+    return new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  }
+
   function ficheCabinet() {
     const c = window.CABINET;
     return {
@@ -102,12 +149,40 @@
       dateRdv: c.date_rdv,
       notes: [...c.notes],
       nouvelleNote: "",
-      ajouterNote() {
+      async changer(statut) {
+        const avant = this.suivi;
+        this.suivi = statut;
+        try {
+          const r = await api("PUT", "/api/cabinets/" + c.siren + "/suivi",
+                              { statut: statut, date_rdv: statut === "RDV pris" ? this.dateRdv : null });
+          this.dateRdv = r.date_rdv;
+        } catch (e) {
+          this.suivi = avant;
+          this.$dispatch("message", e.message);
+        }
+      },
+      async ajouterNote() {
         const texte = this.nouvelleNote.trim();
         if (!texte) return;
-        const date = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
-        this.notes.push({ date: date + " · note", texte: texte });
-        this.nouvelleNote = "";
+        try {
+          this.notes.push(await api("POST", "/api/cabinets/" + c.siren + "/notes", { texte: texte }));
+          this.nouvelleNote = "";
+        } catch (e) { this.$dispatch("message", e.message); }
+      },
+      async supprimerNote(n) {
+        if (!confirm("Effacer cette note ?")) return;
+        try {
+          await api("DELETE", "/api/cabinets/" + c.siren + "/notes/" + n.id);
+          this.notes = this.notes.filter(x => x.id !== n.id);
+        } catch (e) { this.$dispatch("message", e.message); }
+      },
+      async supprimer() {
+        if (!confirm("Supprimer ce cabinet et toutes ses informations (suivi et notes compris) ? "
+                     + "Il ne reviendra pas dans vos prochaines recherches.")) return;
+        try {
+          await api("DELETE", "/api/cabinets/" + c.siren, { confirmation: true });
+          location.href = "/prospects";
+        } catch (e) { this.$dispatch("message", e.message); }
       },
     };
   }

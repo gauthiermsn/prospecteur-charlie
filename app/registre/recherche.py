@@ -15,7 +15,7 @@ import httpx
 
 from app.registre import metiers as M
 from app.registre.client import Rythme, nouveau_client
-from app.registre.entreprises import CodeRefuse, etablissement_le_plus_proche, lister_zone
+from app.registre.entreprises import CodeRefuse, compter_zone, etablissement_le_plus_proche, lister_zone
 from app.registre.geocodage import Lieu, geocoder
 
 SOURCE_REGISTRE = "API Recherche d'entreprises (recherche-entreprises.api.gouv.fr)"
@@ -243,3 +243,38 @@ async def lancer_recherche(connexion: sqlite3.Connection, ville: str, rayon_km: 
     )
     connexion.commit()
     return bilan
+
+
+@dataclass
+class Estimation:
+    ville: str
+    nombre: int
+    par_metier: dict[str, int] = field(default_factory=dict)
+
+
+async def estimer(connexion: sqlite3.Connection, ville: str, rayon_km: int, metiers: list[str],
+                  transport: httpx.AsyncBaseTransport | None = None, rythme: Rythme | None = None) -> Estimation:
+    """Ordre de grandeur pour l'écran 1 : entreprises inscrites au registre pour ces activités
+    dans le cercle (une requête par code, 1 résultat demandé : seul le total compte).
+    Avant tri : unités fermées, associations, refus… y sont encore."""
+    if not 1 <= rayon_km <= RAYON_MAX:
+        raise ValueError(f"Le rayon doit être entre 1 et {RAYON_MAX} km.")
+    inconnus = [m for m in metiers if m not in M.METIERS]
+    if inconnus:
+        raise ValueError(f"Métiers possibles : {', '.join(M.METIERS)}.")
+    rythme = rythme or Rythme(REQUETES_PAR_SECONDE)
+    familles = list(dict.fromkeys(M.METIERS[m][0] for m in metiers))
+    estimation = None
+    async with nouveau_client(transport) as client:
+        lieu = await geocoder(connexion, client, rythme, ville)
+        estimation = Estimation(lieu.nom, 0)
+        for cle in familles:
+            total = 0
+            for code in M.FAMILLES[cle].codes:
+                try:
+                    total += await compter_zone(client, rythme, lieu.latitude, lieu.longitude, rayon_km, code)
+                except CodeRefuse:
+                    continue
+            estimation.par_metier[M.FAMILLES[cle].libelle] = total
+            estimation.nombre += total
+    return estimation

@@ -1,54 +1,380 @@
-"""Serveur web local : une adresse par écran."""
+"""Serveur web local : une adresse par écran, et de petites adresses /api pour les boutons.
 
+Tout est lu et écrit dans la base SQLite de l'ordinateur du CGP. La recherche
+tourne en arrière-plan (app/moteur.py) ; l'écran 2 suit son avancement.
+
+Sécurité (application locale) : seules les demandes venant de l'application
+elle-même sont acceptées (en-têtes Host et Origin contrôlés, JSON obligatoire
+pour modifier), pour qu'un autre site ouvert dans le navigateur ne puisse rien
+modifier.
+"""
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app.donnees_fictives import CABINETS, FIABILITES, STATUTS, trouver_cabinet
+from app import base as B
+from app import cgp, prospects, reglages
+from app.contexte import NON_PUBLIE, fiche
+from app.moteur import Moteur, avancement
+from app.registre import metiers as M
+from app.registre.client import ErreurRegistre
+from app.registre.recherche import estimer
+from app.selection import candidats
 
 DOSSIER = Path(__file__).parent
+HOTES_LOCAUX = {"127.0.0.1", "localhost", "testserver"}
 
-app = FastAPI(title="Prospecteur Charlie", docs_url=None, redoc_url=None)
+app = FastAPI(title="Prospecteur Charlie", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=DOSSIER / "static"), name="static")
 templates = Jinja2Templates(directory=DOSSIER / "templates")
-# Rendus disponibles dans tous les gabarits
-templates.env.globals["FIABILITES"] = FIABILITES
-templates.env.globals["STATUTS"] = STATUTS
+templates.env.globals["STATUTS"] = prospects.STATUTS
+templates.env.globals["NON_PUBLIE"] = NON_PUBLIE
+
+app.state.chemin_base = None     # None : dossier de données choisi dans les réglages (ou donnees/)
+app.state.dependances = None     # remplacé dans les tests (aucun appel réseau)
+app.state.moteur = Moteur()
+
+
+def chemin_base() -> Path:
+    return Path(app.state.chemin_base) if app.state.chemin_base else reglages.chemin_base()
+
+
+@contextmanager
+def base():
+    connexion = B.ouvrir_base(chemin_base())
+    try:
+        yield connexion
+    finally:
+        connexion.close()
+
+
+@app.middleware("http")
+async def seulement_depuis_l_application(request: Request, call_next):
+    hote = (request.headers.get("host") or "").rsplit(":", 1)[0].strip("[]")
+    if hote not in HOTES_LOCAUX:
+        return JSONResponse({"erreur": "Adresse non autorisée."}, status_code=403)
+    if request.method not in ("GET", "HEAD"):
+        origine = request.headers.get("origin")
+        if origine and (urlsplit(origine).hostname or "") not in HOTES_LOCAUX:
+            return JSONResponse({"erreur": "Demande refusée : elle ne vient pas de l'application."},
+                                status_code=403)
+        if not (request.headers.get("content-type") or "").startswith("application/json"):
+            return JSONResponse({"erreur": "Demande refusée."}, status_code=415)
+    return await call_next(request)
 
 
 def afficher(request: Request, gabarit: str, menu: str, **donnees) -> HTMLResponse:
     """Affiche un écran ; `menu` indique l'entrée du menu à surligner."""
-    return templates.TemplateResponse(
-        request, gabarit, {"menu": menu, **donnees}
-    )
+    return templates.TemplateResponse(request, gabarit, {"menu": menu, **donnees})
 
+
+def erreur(message: str, statut: int = 400) -> JSONResponse:
+    return JSONResponse({"erreur": message}, status_code=statut)
+
+
+def _dep(nom: str):
+    dep = app.state.dependances
+    return getattr(dep, nom) if dep else None
+
+
+# ---------- Écran 1 : nouvelle recherche ----------
 
 @app.get("/", response_class=HTMLResponse)
 def nouvelle_recherche(request: Request):
-    return afficher(request, "nouvelle_recherche.html", "recherche")
+    with base() as connexion:
+        r = reglages.lire_tout(connexion)
+    specialites = r.get("specialites") or []
+    cibles = [{"metier": c.metier, "nom": c.libelle, "groupe": c.groupe, "cochee": c.proposee,
+               "raison": ", ".join(c.raisons)} for c in cgp.cibles_proposees(specialites)]
+    return afficher(
+        request, "nouvelle_recherche.html", "recherche",
+        site_cgp=r.get("site_cabinet") or "",
+        ville=r.get("derniere_ville") or r.get("ville_cabinet") or "",
+        specialites=[{"nom": n, "cochee": n in specialites} for n in cgp.NOMS_SPECIALITES],
+        cibles=cibles, correspondance=cgp.CORRESPONDANCE, par_defaut=list(cgp.PAR_DEFAUT),
+        en_cours=app.state.moteur.en_cours(),
+    )
 
+
+@app.post("/api/cgp/lire")
+async def lire_site_du_cgp(donnees: dict = Body(...)):
+    url = str(donnees.get("url") or "").strip()
+    lecture = await cgp.lire_site_cgp(url, transport=_dep("transport_sites"), politesse=_dep("politesse"))
+    if lecture.statut != "lu":
+        return erreur(f"Votre site n'a pas pu être lu ({lecture.statut}). Cochez vos spécialités à la main.")
+    noms = [s.nom for s in lecture.specialites]
+    with base() as connexion:
+        reglages.ecrire(connexion, "site_cabinet", lecture.url)
+        reglages.ecrire(connexion, "specialites", json.dumps(noms, ensure_ascii=False))
+    return {"url": lecture.url, "pages": lecture.pages,
+            "specialites": [{"nom": s.nom, "extrait": s.extrait, "page": s.source_url} for s in lecture.specialites]}
+
+
+@app.post("/api/specialites")
+def enregistrer_specialites(donnees: dict = Body(...)):
+    noms = [n for n in donnees.get("specialites") or [] if n in cgp.NOMS_SPECIALITES]
+    with base() as connexion:
+        reglages.ecrire(connexion, "specialites", json.dumps(noms, ensure_ascii=False))
+    return {"specialites": noms}
+
+
+def _metiers(valeur) -> list[str]:
+    metiers = [m for m in (valeur if isinstance(valeur, list) else str(valeur or "").split(",")) if m]
+    inconnus = [m for m in metiers if m not in M.METIERS]
+    if inconnus:
+        raise ValueError(f"Métier inconnu : {', '.join(map(str, inconnus))}")
+    return metiers
+
+
+@app.get("/api/estimation")
+async def estimation(ville: str, rayon: int, metiers: str = ""):
+    try:
+        liste = _metiers(metiers)
+        if not liste:
+            return {"nombre": 0, "ville": ville, "par_metier": {}}
+        with base() as connexion:
+            resultat = await estimer(connexion, ville, rayon, liste, transport=_dep("transport_api"),
+                                     rythme=_dep("rythme_api"))
+    except (ValueError, ErreurRegistre) as e:
+        return erreur(str(e))
+    return {"nombre": resultat.nombre, "ville": resultat.ville, "par_metier": resultat.par_metier}
+
+
+@app.post("/api/recherches")
+def lancer(donnees: dict = Body(...)):
+    try:
+        metiers = _metiers(donnees.get("metiers"))
+        rayon = int(donnees.get("rayon") or 0)
+    except (ValueError, TypeError) as e:
+        return erreur(str(e))
+    ville = str(donnees.get("ville") or "").strip()
+    if not metiers:
+        return erreur("Cochez au moins une cible.")
+    if not ville:
+        return erreur("Indiquez une ville.")
+    if rayon not in (10, 20, 30, 50):
+        return erreur("Rayon possible : 10, 20, 30 ou 50 km.")
+    if app.state.moteur.en_cours():
+        return erreur("Une recherche est déjà en cours : attendez la fin ou arrêtez-la.", 409)
+    with base() as connexion:
+        reglages.ecrire(connexion, "derniere_ville", ville)
+    travail = app.state.moteur.lancer(chemin_base(), ville, rayon, metiers,
+                                      afficher_refus=donnees.get("afficher_refus") is True,
+                                      dependances=app.state.dependances)
+    return {"numero": travail.numero}
+
+
+@app.post("/api/recherches/{recherche_id}/plus")
+def cent_cinquante_de_plus(recherche_id: int, donnees: dict = Body(default={})):
+    with base() as connexion:
+        ligne = connexion.execute("SELECT ville, rayon_km, metiers FROM recherches WHERE id = ?",
+                                  (recherche_id,)).fetchone()
+    if ligne is None:
+        return erreur("Recherche inconnue.", 404)
+    if app.state.moteur.en_cours():
+        return erreur("Une recherche est déjà en cours : attendez la fin ou arrêtez-la.", 409)
+    travail = app.state.moteur.lancer(chemin_base(), ligne["ville"], ligne["rayon_km"], json.loads(ligne["metiers"]),
+                                      afficher_refus=donnees.get("afficher_refus") is True,
+                                      dependances=app.state.dependances, recherche_id=recherche_id)
+    return {"numero": travail.numero}
+
+
+# ---------- Écran 2 : recherche en cours ----------
 
 @app.get("/recherche-en-cours", response_class=HTMLResponse)
-def recherche_en_cours(request: Request):
-    return afficher(request, "recherche_en_cours.html", "recherche")
+def recherche_en_cours(request: Request, n: int | None = None):
+    moteur = app.state.moteur
+    if n is not None:
+        travail = moteur.travaux.get(n)
+    else:
+        travail = moteur.en_cours() or (moteur.travaux[max(moteur.travaux)] if moteur.travaux else None)
+    if travail is None:
+        return RedirectResponse("/", status_code=303)
+    with base() as connexion:
+        etat = avancement(connexion, travail)
+    libelles = ", ".join(cgp.LIBELLES_CIBLES.get(m, m) for m in travail.metiers)
+    return afficher(request, "recherche_en_cours.html", "recherche", etat=etat, libelles=libelles)
 
+
+@app.get("/api/recherches/{numero}")
+def etat_recherche(numero: int):
+    travail = app.state.moteur.travaux.get(numero)
+    if travail is None:
+        return erreur("Recherche inconnue.", 404)
+    with base() as connexion:
+        return avancement(connexion, travail)
+
+
+@app.post("/api/recherches/{numero}/arreter")
+def arreter(numero: int):
+    travail = app.state.moteur.travaux.get(numero)
+    if travail is None:
+        return erreur("Recherche inconnue.", 404)
+    travail.arreter()
+    return {"etat": "arrêt demandé"}
+
+
+# ---------- Écran 3 : mes prospects ----------
 
 @app.get("/prospects", response_class=HTMLResponse)
-def prospects(request: Request):
-    return afficher(request, "prospects.html", "prospects", cabinets=CABINETS)
+def page_prospects(request: Request):
+    with base() as connexion:
+        cabinets = prospects.liste(connexion)
+        derniere = connexion.execute(
+            "SELECT id, ville, rayon_km, metiers FROM recherches ORDER BY id DESC LIMIT 1").fetchone()
+        restants = 0
+        if derniere:
+            deja = {r[0] for r in connexion.execute("SELECT siren FROM selections WHERE recherche_id = ?",
+                                                    (derniere["id"],))}
+            restants = sum(1 for c in candidats(connexion, derniere["id"], json.loads(derniere["metiers"]))
+                           if c.siren not in deja)
+    return afficher(request, "prospects.html", "prospects", cabinets=cabinets,
+                    derniere=dict(derniere) if derniere else None, restants=restants,
+                    en_cours=app.state.moteur.en_cours())
 
 
-@app.get("/cabinet/{cabinet_id}", response_class=HTMLResponse)
-def fiche_cabinet(request: Request, cabinet_id: int):
-    cabinet = trouver_cabinet(cabinet_id)
-    if cabinet is None:
-        raise HTTPException(status_code=404, detail="Cabinet introuvable")
-    return afficher(request, "cabinet.html", "prospects", cabinet=cabinet)
+# ---------- Écran 4 : fiche d'un cabinet ----------
 
+@app.get("/cabinet/{siren}", response_class=HTMLResponse)
+def fiche_cabinet(request: Request, siren: str):
+    with base() as connexion:
+        try:
+            f = fiche(connexion, siren)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="Cabinet introuvable") from None
+        suivi = prospects.lire_suivi(connexion, siren)
+        ligne = connexion.execute(
+            "SELECT opposition_prospection, source_url FROM cabinets WHERE siren = ?", (siren,)).fetchone()
+    return afficher(request, "cabinet.html", "prospects", f=f, suivi=suivi,
+                    metier=prospects.METIER_AFFICHE.get(f.categorie, f.categorie),
+                    type_affiche="Client direct" if f.type_cible == M.CLIENT_DIRECT else "Prescripteur",
+                    refus=ligne["opposition_prospection"] == 1, fiche_registre=ligne["source_url"],
+                    couleur=prospects.couleur)
+
+
+@app.put("/api/cabinets/{siren}/suivi")
+def changer_suivi(siren: str, donnees: dict = Body(...)):
+    with base() as connexion:
+        try:
+            prospects.changer_suivi(connexion, siren, str(donnees.get("statut") or ""), donnees.get("date_rdv"))
+        except KeyError:
+            return erreur("Cabinet introuvable.", 404)
+        except ValueError as e:
+            return erreur(str(e))
+        return prospects.lire_suivi(connexion, siren)
+
+
+@app.post("/api/cabinets/{siren}/notes")
+def ajouter_note(siren: str, donnees: dict = Body(...)):
+    with base() as connexion:
+        try:
+            return prospects.ajouter_note(connexion, siren, str(donnees.get("texte") or ""))
+        except KeyError:
+            return erreur("Cabinet introuvable.", 404)
+        except ValueError as e:
+            return erreur(str(e))
+
+
+@app.delete("/api/cabinets/{siren}/notes/{note_id}")
+def supprimer_note(siren: str, note_id: int):
+    with base() as connexion:
+        prospects.supprimer_note(connexion, siren, note_id)
+    return {"ok": True}
+
+
+@app.delete("/api/cabinets/{siren}")
+def supprimer_cabinet(siren: str, donnees: dict = Body(default={})):
+    if donnees.get("confirmation") is not True:
+        return erreur("Confirmation manquante.")
+    with base() as connexion:
+        try:
+            prospects.supprimer_cabinet(connexion, siren)
+        except KeyError:
+            return erreur("Cabinet introuvable.", 404)
+    return {"ok": True}
+
+
+# ---------- Écran 5 : réglages ----------
 
 @app.get("/reglages", response_class=HTMLResponse)
-def reglages(request: Request):
-    return afficher(request, "reglages.html", "reglages")
+def page_reglages(request: Request):
+    with base() as connexion:
+        etat = reglages.etat(connexion, chemin_base())
+        sans_suite = len(prospects.sans_suite(connexion))
+    return afficher(request, "reglages.html", "reglages", etat=etat, sans_suite=sans_suite)
+
+
+@app.post("/api/reglages/cle/{nom}")
+def enregistrer_cle(nom: str, donnees: dict = Body(...)):
+    try:
+        return reglages.enregistrer_cle(nom, str(donnees.get("cle") or ""))
+    except (ValueError, RuntimeError) as e:
+        return erreur(str(e))
+
+
+@app.delete("/api/reglages/cle/{nom}")
+def effacer_cle(nom: str):
+    try:
+        return reglages.effacer_cle(nom)
+    except ValueError as e:
+        return erreur(str(e))
+
+
+@app.post("/api/reglages/cabinet")
+def enregistrer_cabinet(donnees: dict = Body(...)):
+    with base() as connexion:
+        reglages.ecrire(connexion, "ville_cabinet", str(donnees.get("ville") or "").strip()[:100])
+        reglages.ecrire(connexion, "site_cabinet", str(donnees.get("site") or "").strip()[:300])
+    return {"ok": True}
+
+
+@app.post("/api/reglages/dossier")
+def changer_dossier(donnees: dict = Body(...)):
+    if app.state.moteur.en_cours():
+        return erreur("Attendez la fin de la recherche en cours.", 409)
+    try:
+        return reglages.changer_dossier(str(donnees.get("dossier") or ""), chemin_base())
+    except (ValueError, OSError) as e:
+        return erreur(str(e))
+
+
+@app.post("/api/reglages/sauvegarde")
+def sauvegarder(donnees: dict = Body(default={})):
+    try:
+        return reglages.sauvegarder(chemin_base())
+    except (OSError, sqlite3.Error) as e:
+        return erreur(f"Sauvegarde impossible : {e}")
+
+
+@app.post("/api/reglages/ouvrir-dossier")
+def ouvrir_dossier(donnees: dict = Body(default={})):
+    return reglages.ouvrir_dossier(chemin_base())
+
+
+@app.post("/api/reglages/sans-suite")
+def supprimer_sans_suite(donnees: dict = Body(...)):
+    if donnees.get("confirmation") is not True:
+        return erreur("Confirmation manquante.")
+    with base() as connexion:
+        return {"supprimes": prospects.supprimer_sans_suite(connexion)}
+
+
+# ---------- Export Excel ----------
+
+@app.get("/export.xlsx")
+def exporter():
+    from app.export import classeur
+    with base() as connexion:
+        contenu = classeur(connexion)
+    nom = f"prospects-{date.today().isoformat()}.xlsx"
+    return Response(contenu, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{nom}"'})

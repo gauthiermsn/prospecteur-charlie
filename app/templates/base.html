@@ -4,17 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titre_onglet %}{% endblock %} · Prospecteur Charlie</title>
-  {# Polices et Alpine.js par CDN pour l'étape 1 ; ils seront copiés dans le projet plus tard. #}
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap">
+  {# Polices et Alpine.js copiés dans le projet : rien n'est chargé depuis internet (licences dans NOTICE). #}
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
-  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+  <script>
+    // Petit outil commun : appelle une adresse /api de l'application et renvoie sa réponse JSON.
+    // En cas d'erreur, lève une Error avec le message en français renvoyé par le serveur.
+    async function api(methode, adresse, corps) {
+      const options = { method: methode, headers: { "Content-Type": "application/json" } };
+      if (corps !== undefined) options.body = JSON.stringify(corps);
+      else if (methode !== "GET") options.body = "{}";
+      if (methode === "GET") delete options.headers;
+      const reponse = await fetch(adresse, options);
+      let donnees = {};
+      try { donnees = await reponse.json(); } catch (e) { /* réponse vide */ }
+      if (!reponse.ok) throw new Error(donnees.erreur || "Erreur " + reponse.status);
+      return donnees;
+    }
+  </script>
+  <script defer src="{{ url_for('static', path='js/alpine.min.js') }}"></script>
 </head>
 <body x-data="{ message: '', minuteur: null,
                bientot(texte) { this.message = texte || 'Disponible dans une prochaine étape.';
                                 clearTimeout(this.minuteur);
-                                this.minuteur = setTimeout(() => this.message = '', 2600); } }">
+                                this.minuteur = setTimeout(() => this.message = '', 3200); } }"
+      @message.window="bientot($event.detail)">
   <div class="appli">
     <aside class="menu">
       <a class="marque" href="/">Charlie <em>Club</em></a>

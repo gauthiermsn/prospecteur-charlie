@@ -81,7 +81,8 @@ def trier(connexion: sqlite3.Connection, recherche_id: int, metiers: list[str],
         f"""SELECT c.siren, c.nom, c.categorie, c.nature_juridique, c.tranche_effectif,
                    c.categorie_entreprise, c.opposition_prospection, c.date_creation, rc.distance_km
             FROM recherche_cabinets rc JOIN cabinets c ON c.siren = rc.siren
-            WHERE rc.recherche_id = ? AND c.categorie IN ({','.join('?' * len(categories))})""",
+            WHERE rc.recherche_id = ? AND c.categorie IN ({','.join('?' * len(categories))})
+              AND c.siren NOT IN (SELECT siren FROM exclusions)""",
         (recherche_id, *categories),
     ).fetchall()
 

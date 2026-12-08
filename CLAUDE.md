@@ -182,3 +182,13 @@ Lot A (OpenStreetMap pour tous les métiers, LinkedIn, domaine deviné) fait :
 - app/cgp.py : lire_site_cgp(url) (facultatif, mêmes règles de politesse, témoignages ignorés) → spécialités (Transmission, Chefs d'entreprise, Retraite, Immobilier, Professions libérales, Expatriés, Fiscalité, Prévoyance) avec extrait et page ; cibles_proposees(spécialités) → les 9 cibles en deux groupes, proposées cochées avec leurs raisons (CORRESPONDANCE) ; sans spécialité : notaires + experts-comptables.
 - app/contexte.py : Fiche avec infos (Info : libellé, valeur, source, date, page), site, decideurs, dirigeants (registre, protégés exclus), telephones (site puis OSM), emails (fiabilité Reoon ou origine), linkedin, signaux (Element). Une info « non publiée » n'a ni source ni date. resume_court() pour le tableau.
 - tests/test_cgp_et_fiche.py + tests/sites_fictifs/cgp/.
+
+Étape 7 (écrans branchés) faite :
+- app/moteur.py : Moteur.lancer() → Travail dans un fil à part (sa propre boucle asyncio et sa connexion) : lister + sélectionner, sites, lecture, vérification (si clé Reoon), fiches (+ LinkedIn si clé Serper). avancement() lit les vrais comptes en base. Arrêter = annulation propre. Une recherche à la fois. Dependances remplaçables (transports, politesse, rythme, clés).
+- app/main.py : écrans sur la base + adresses /api (recherches, arrêt, « 150 de plus », estimation, site du CGP, spécialités, suivi, notes, suppression, réglages, export). Middleware : Host local seulement, Origin local, JSON obligatoire pour modifier. app.state.chemin_base / dependances / moteur remplaçables (tests).
+- app/prospects.py : liste() (tous les cabinets sélectionnés, tri distance puis ancienneté, décideur du site sinon du registre, meilleur e-mail non invalide), suivi, notes, supprimer_cabinet() (toutes les données effacées, SIREN gardé dans exclusions pour qu'une relance ne le remette pas), sans_suite().
+- app/registre/recherche.py : estimer() (une requête par code, per_page=1, total_results) pour l'écran 1.
+- Tables suivi, notes, exclusions, reglages ; selection ignore les exclusions.
+- Écrans : 1 (site du CGP, spécialités → cibles, estimation, option refus, Chercher), 2 (5 étapes en direct, premiers résultats, Arrêter), 3 (vraies données, suivi enregistré, « 150 de plus »), 4 (fiche complète, sources et dates, rappel RGPD, notes, suppression).
+- app/donnees_fictives.py n'est plus utilisé (gardé, voir docs/QUESTIONS-DEMAIN.md).
+- tests/test_ecrans.py (écrans, suivi, suppression, sécurité, recherche complète en arrière-plan, arrêt, « 150 de plus »), tests/conftest.py (coffre et configuration isolés dans chaque test).

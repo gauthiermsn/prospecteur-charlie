@@ -2,49 +2,72 @@
 {% block titre_onglet %}Recherche en cours{% endblock %}
 
 {% block contenu %}
-<header class="entete">
-  <div>
-    <p class="surtitre">Recherche en cours</p>
-    <h1 class="titre">On cherche, <em>vous pouvez continuer.</em></h1>
-    <p class="sous-titre">Notaires, experts-comptables, avocats d'affaires · Lille · 30 km</p>
-  </div>
-</header>
+<script>window.ETAT = {{ etat | tojson }};</script>
 
-<section class="panneau avancement">
-  <h2 class="panneau-titre">Avancement <small>environ 2 minutes restantes</small></h2>
-  <div class="barre" role="progressbar" aria-valuenow="58" aria-valuemin="0" aria-valuemax="100"><div style="width: 58%"></div></div>
+<div x-data="suiviRecherche()" x-init="demarrer()">
+  <header class="entete">
+    <div>
+      <p class="surtitre">Recherche en cours</p>
+      <h1 class="titre" x-show="etat.etat === 'en marche'">On cherche, <em>vous pouvez continuer.</em></h1>
+      <h1 class="titre" x-show="etat.etat === 'terminée'" x-cloak>C'est prêt, <em>bonne prospection.</em></h1>
+      <h1 class="titre" x-show="etat.etat === 'arrêtée'" x-cloak>Recherche arrêtée, <em>le reste est gardé.</em></h1>
+      <h1 class="titre" x-show="etat.etat === 'échouée'" x-cloak>Recherche interrompue.</h1>
+      <p class="sous-titre">{{ libelles }} · {{ etat.ville }} · {{ etat.rayon_km }} km</p>
+    </div>
+  </header>
 
-  <div class="etape faite">
-    <span class="rond">✓</span>
-    <div><strong>Lister les cabinets</strong><small>Registre officiel de l'État</small></div>
-    <span class="compte">64 cabinets</span>
-  </div>
-  <div class="etape faite">
-    <span class="rond">✓</span>
-    <div><strong>Trouver les sites</strong><small>Carte libre, puis moteur de recherche</small></div>
-    <span class="compte">51 sur 64</span>
-  </div>
-  <div class="etape en-cours">
-    <span class="rond"></span>
-    <div><strong>Lire les sites</strong><small>En cours : etude-exemple.test · page « Notre équipe »</small></div>
-    <span class="compte">29 sur 51</span>
-  </div>
-  <div class="etape a-venir">
-    <span class="rond"></span>
-    <div><strong>Vérifier les e-mails</strong><small>Option activée dans vos réglages</small></div>
-    <span class="compte">à venir</span>
-  </div>
-  <div class="etape a-venir">
-    <span class="rond"></span>
-    <div><strong>Préparer les fiches</strong><small>Le contexte de chaque cabinet</small></div>
-    <span class="compte">à venir</span>
-  </div>
+  <section class="panneau avancement">
+    <h2 class="panneau-titre">Avancement <small x-text="etat.pourcentage + ' %'"></small></h2>
+    <div class="barre" role="progressbar" :aria-valuenow="etat.pourcentage" aria-valuemin="0" aria-valuemax="100">
+      <div :style="'width: ' + etat.pourcentage + '%'"></div>
+    </div>
 
-  <div class="boutons" style="margin-top: 16px;">
-    <a class="bouton bouton-plein" href="/prospects">Voir les premiers résultats</a>
-    <button class="bouton" type="button" @click="bientot('Arrêter la recherche : disponible à l\'étape 7.')">Arrêter</button>
-  </div>
-</section>
+    <template x-for="e in etat.etapes" :key="e.cle">
+      <div class="etape" :class="{ faite: e.etat === 'faite', 'en-cours': e.etat === 'en cours',
+                                   'a-venir': e.etat === 'à venir' || e.etat === 'sautée', erreur: e.etat === 'erreur' }">
+        <span class="rond" x-text="e.etat === 'faite' ? '✓' : (e.etat === 'erreur' ? '!' : '')"></span>
+        <div><strong x-text="e.titre"></strong><small x-text="e.detail"></small></div>
+        <span class="compte" x-text="e.compte"></span>
+      </div>
+    </template>
 
-<p class="note-bas">Les sites sont lus lentement (1 à 2 secondes par page, 6 pages au plus par cabinet) pour ne pas gêner les cabinets. Les sites qui refusent les robots sont laissés de côté.</p>
+    <p class="erreur-texte" x-show="etat.erreur" x-text="etat.erreur" x-cloak></p>
+    <ul class="avertissements" x-show="etat.avertissements.length" x-cloak>
+      <template x-for="a in etat.avertissements"><li x-text="a"></li></template>
+    </ul>
+
+    <div class="boutons" style="margin-top: 16px;">
+      <a class="bouton bouton-plein" href="/prospects" x-show="etat.premiers_resultats"
+         x-text="etat.etat === 'en marche' ? 'Voir les premiers résultats' : 'Voir mes prospects'"></a>
+      <button class="bouton" type="button" x-show="etat.etat === 'en marche'" :disabled="arretDemande"
+              @click="arreter()" x-text="arretDemande ? 'Arrêt en cours…' : 'Arrêter'"></button>
+      <a class="bouton" href="/" x-show="etat.etat !== 'en marche'" x-cloak>Nouvelle recherche</a>
+    </div>
+  </section>
+
+  <p class="note-bas">Les sites sont lus lentement (1 à 2 secondes par page, 6 pages au plus par cabinet) pour ne pas gêner les cabinets. Les sites qui refusent les robots sont laissés de côté. Vous pouvez fermer cette page : la recherche continue tant que l'application est ouverte.</p>
+</div>
+
+<script>
+  function suiviRecherche() {
+    return {
+      etat: window.ETAT,
+      arretDemande: false,
+      demarrer() {
+        const suivre = async () => {
+          try {
+            this.etat = await api("GET", "/api/recherches/" + this.etat.numero);
+          } catch (e) { /* on réessaie au tour suivant */ }
+          if (this.etat.etat === "en marche") setTimeout(suivre, 1500);
+        };
+        if (this.etat.etat === "en marche") setTimeout(suivre, 1000);
+      },
+      async arreter() {
+        this.arretDemande = true;
+        try { await api("POST", "/api/recherches/" + this.etat.numero + "/arreter"); }
+        catch (e) { this.$dispatch("message", e.message); this.arretDemande = false; }
+      },
+    };
+  }
+</script>
 {% endblock %}

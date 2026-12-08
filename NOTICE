@@ -139,3 +139,20 @@ Détail par fichier :
     Prospecteur, arrêt propre si la clé est refusée ou les crédits épuisés.
   - app/emails/verification.py et app/cles.py (8 décembre 2026) : écrits pour
     le Prospecteur.
+
+--------------------------------------------------------------------------------
+Fichiers de tiers copiés dans le projet (plus aucun chargement depuis internet)
+--------------------------------------------------------------------------------
+
+  - app/static/js/alpine.min.js : Alpine.js 3.14.9, licence MIT,
+    Copyright (c) 2019-2021 Caleb Porzio and contributors.
+    https://github.com/alpinejs/alpine
+  - app/static/fonts/inter.woff2 : police Inter, de Rasmus Andersson et
+    contributeurs, sous SIL Open Font License 1.1.
+    https://github.com/rsms/inter
+  - app/static/fonts/instrument-serif-italic.woff2 : police Instrument Serif
+    (italique), de Instrument et contributeurs, sous SIL Open Font License 1.1.
+    https://github.com/Instrument/instrument-serif
+  Le texte complet de la licence OFL 1.1 doit accompagner les polices dans le
+  .exe distribué (fichier docs/licences/OFL.txt, à ajouter depuis les dépôts
+  officiels ci-dessus).
