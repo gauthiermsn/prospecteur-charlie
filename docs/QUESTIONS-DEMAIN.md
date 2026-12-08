@@ -29,3 +29,21 @@ ne te va pas.
 5. **Mots ajoutés aux mots « génériques »** (ne servent plus à reconnaître un cabinet) :
    monsieur, madame, docteur, pharmacie, officine, dentaire, médical, santé, ingénierie,
    bureau. Cela évite qu'une « Pharmacie X » soit confondue avec une « Pharmacie Y ».
+
+## Étape 5 : Reoon
+
+6. **Quelles adresses vérifier ?** Toutes celles des cabinets sélectionnés (déduites
+   d'abord, puis publiées, puis générales). Cela peut consommer beaucoup de crédits
+   Reoon (environ 1 à 3 par cabinet). Autres options : seulement les déduites et les
+   nominatives ; ou un plafond par recherche réglable dans Réglages.
+7. **Adresse invalide** : gardée en base avec « invalide » (pour savoir qu'elle ne
+   marche pas), affichée en dernier sur la fiche. Autre option : la masquer.
+
+## Étape 6 : spécialités et cibles
+
+8. **Deux spécialités ajoutées** à celles de la maquette : Fiscalité et Prévoyance.
+9. **Table de correspondance** (app/cgp.py, CORRESPONDANCE) : c'est mon choix, à relire
+   avec ton expérience de CGP. Par exemple « Retraite » propose experts-comptables,
+   médecins, dentistes, pharmacies ; « Chefs d'entreprise » propose aussi les bureaux
+   d'ingénierie (clients directs).
+10. **Sans spécialité** : notaires et experts-comptables proposés par défaut.

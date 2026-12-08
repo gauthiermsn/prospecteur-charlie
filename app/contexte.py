@@ -2,7 +2,8 @@
 
 Construite sans IA, uniquement avec ce qui est publié. Règle : ne jamais
 inventer. Une information absente s'affiche « non publiée ».
-L'étape 4 y ajoutera ce que dit le site (présentation, spécialités, équipe).
+Étape 6 : chaque information garde sa source et sa date (registre, site,
+OpenStreetMap, moteur de recherche).
 """
 
 import sqlite3
@@ -75,22 +76,79 @@ def etablissements(total: int | None, ouverts: int | None) -> str:
 
 
 @dataclass
+class Info:
+    """Une information de la fiche, avec d'où elle vient et quand elle a été lue."""
+    libelle: str
+    valeur: str
+    source: str = ""
+    date: str = ""
+    url: str | None = None
+
+    @property
+    def publiee(self) -> bool:
+        return self.valeur != NON_PUBLIE
+
+
+@dataclass
+class Element:
+    """Une personne, un téléphone, une adresse, un lien ou un signal, avec sa source."""
+    valeur: str
+    detail: str = ""
+    source: str = ""
+    date: str = ""
+    url: str | None = None
+
+
+@dataclass
 class Fiche:
     siren: str
     nom: str
     type_cible: str
-    lignes: list[tuple[str, str]] = field(default_factory=list)   # (libellé, valeur)
+    categorie: str = ""
+    infos: list[Info] = field(default_factory=list)
+    site: Info | None = None
+    decideurs: list[Element] = field(default_factory=list)      # lus sur le site (2 au plus)
+    dirigeants: list[Element] = field(default_factory=list)     # registre officiel
+    telephones: list[Element] = field(default_factory=list)
+    emails: list[Element] = field(default_factory=list)
+    linkedin: list[Element] = field(default_factory=list)
+    signaux: list[Element] = field(default_factory=list)
     source: str = ""
     lu_le: str = ""
-    sources_site: list[tuple[str, str]] = field(default_factory=list)   # (ce qui vient du site, page)
+
+    @property
+    def lignes(self) -> list[tuple[str, str]]:
+        return [(i.libelle, i.valeur) for i in self.infos]
+
+    @property
+    def sources_site(self) -> list[tuple[str, str]]:
+        """(ce qui vient du site, page) : présentation, équipe, spécialités."""
+        sources = []
+        for info in self.infos:
+            if info.libelle.endswith("(site)") and info.publiee and info.url and info.libelle != "Spécialités (site)":
+                sources.append((info.libelle.removesuffix(" (site)"), info.url))
+        return sources + [(f"Spécialité : {e.valeur}", e.url) for e in self._specialites]
+
+    _specialites: list[Element] = field(default_factory=list, repr=False)
+
+    def info(self, libelle: str) -> Info:
+        return next(i for i in self.infos if i.libelle == libelle)
 
     def valeur(self, libelle: str) -> str:
-        return dict(self.lignes)[libelle]
+        return self.info(libelle).valeur
+
+
+SOURCE_SITE = "site du cabinet"
 
 
 def fiche(connexion: sqlite3.Connection, siren: str, recherche_id: int | None = None,
           aujourdhui: date | None = None) -> Fiche:
-    """La fiche de contexte d'un cabinet : registre, puis ce que dit son site (étape 4)."""
+    """La fiche de contexte complète d'un cabinet : registre, site, OpenStreetMap, LinkedIn.
+
+    Chaque information garde sa source et sa date ; ce qui manque vaut « non publiée ».
+    """
+    from app.emails.verification import fiabilite  # import tardif : évite un import circulaire
+
     c = connexion.execute("SELECT * FROM cabinets WHERE siren = ?", (siren,)).fetchone()
     if c is None:
         raise KeyError(siren)
@@ -101,8 +159,9 @@ def fiche(connexion: sqlite3.Connection, siren: str, recherche_id: int | None = 
            WHERE e.siren = ? ORDER BY rc.recherche_id IS NULL LIMIT 1""",
         (recherche_id, siren)).fetchone()
     compte = connexion.execute(
-        "SELECT annee, chiffre_affaires, resultat_net FROM finances WHERE siren = ? "
+        "SELECT annee, chiffre_affaires, resultat_net, source, lu_le FROM finances WHERE siren = ? "
         "ORDER BY annee DESC LIMIT 1", (siren,)).fetchone()
+    q = lambda sql: connexion.execute(sql, (siren,)).fetchall()  # noqa: E731
 
     libelle_naf = M.LIBELLES_NAF.get(c["code_naf"] or "")
     activite = c["categorie"] + (f" · {libelle_naf}" if libelle_naf else "")
@@ -113,38 +172,103 @@ def fiche(connexion: sqlite3.Connection, siren: str, recherche_id: int | None = 
     else:
         lieu = NON_PUBLIE
 
-    def du_compte(colonne):
+    def registre(libelle, valeur):
+        return Info(libelle, valeur, c["source"], c["lu_le"], c["source_url"])
+
+    def du_compte(libelle, colonne):
         if not compte or compte[colonne] is None:
-            return NON_PUBLIE
-        return f"{montant(compte[colonne])} ({compte['annee']})"
+            return Info(libelle, NON_PUBLIE)
+        return Info(libelle, f"{montant(compte[colonne])} ({compte['annee']})", compte["source"], compte["lu_le"],
+                    c["source_url"])
 
     lecture = connexion.execute("SELECT * FROM lectures WHERE siren = ?", (siren,)).fetchone()
-    specialites = connexion.execute(
-        "SELECT specialite, source_url FROM specialites WHERE siren = ? ORDER BY rowid", (siren,)).fetchall()
-    sources_site = []
-    presentation = equipe = NON_PUBLIE
+    specialites = [Element(s["specialite"], "", SOURCE_SITE, s["lu_le"], s["source_url"])
+                   for s in q("SELECT * FROM specialites WHERE siren = ? ORDER BY rowid")]
+    lu_site = lecture["lu_le"] if lecture else ""
     if lecture and lecture["presentation"]:
-        presentation = f"« {lecture['presentation']} »"
-        sources_site.append(("Présentation", lecture["presentation_url"]))
+        presentation = Info("Présentation (site)", f"« {lecture['presentation']} »", SOURCE_SITE, lu_site,
+                            lecture["presentation_url"])
+    else:
+        presentation = Info("Présentation (site)", NON_PUBLIE)
     if lecture and lecture["taille_equipe"] is not None:
-        equipe = f"{lecture['taille_equipe']} (« {lecture['equipe_texte']} »)"
-        sources_site.append(("Équipe", lecture["equipe_url"]))
+        equipe = Info("Équipe (site)", f"{lecture['taille_equipe']} (« {lecture['equipe_texte']} »)", SOURCE_SITE,
+                      lu_site, lecture["equipe_url"])
+    else:
+        equipe = Info("Équipe (site)", NON_PUBLIE)
     if specialites:
-        sources_site += [(f"Spécialité : {s['specialite']}", s["source_url"]) for s in specialites]
+        info_specialites = Info("Spécialités (site)", ", ".join(s.valeur for s in specialites), SOURCE_SITE,
+                                lu_site, specialites[0].url)
+    else:
+        info_specialites = Info("Spécialités (site)", NON_PUBLIE)
 
-    return Fiche(
-        siren=siren, nom=c["nom"], type_cible=M.type_cible(c["categorie"]), sources_site=sources_site,
-        lignes=[
-            ("Activité", activite),
-            ("Où", lieu),
-            ("Depuis", anciennete(c["date_creation"], aujourdhui)),
-            ("Effectif", effectif(c["tranche_effectif"], c["annee_effectif"])),
-            ("Établissements", etablissements(c["nombre_etablissements"], c["nombre_etablissements_ouverts"])),
-            ("Chiffre d'affaires", du_compte("chiffre_affaires")),
-            ("Résultat net", du_compte("resultat_net")),
-            ("Présentation (site)", presentation),
-            ("Spécialités (site)", ", ".join(s["specialite"] for s in specialites) or NON_PUBLIE),
-            ("Équipe (site)", equipe),
+    site = connexion.execute("SELECT * FROM sites WHERE siren = ?", (siren,)).fetchone()
+    if site and site["url"] and site["statut"] == "trouvé":
+        info_site = Info("Site web", site["url"], site["source"] or "", site["lu_le"], site["url"])
+    elif site and site["url"]:
+        info_site = Info("Site web", f"{site['url']} (douteux : {site['raison']})", site["source"] or "",
+                         site["lu_le"], site["url"])
+    else:
+        info_site = Info("Site web", "non trouvé" if site else NON_PUBLIE, "", site["lu_le"] if site else "")
+    if lecture and lecture["statut"] != "lu":
+        info_site.valeur += f" · {lecture['statut']}"
+
+    resultat = Fiche(
+        siren=siren, nom=c["nom"], type_cible=M.type_cible(c["categorie"]), categorie=c["categorie"],
+        infos=[
+            registre("Activité", activite),
+            registre("Où", lieu),
+            registre("Depuis", anciennete(c["date_creation"], aujourdhui)),
+            registre("Effectif", effectif(c["tranche_effectif"], c["annee_effectif"])),
+            registre("Établissements", etablissements(c["nombre_etablissements"], c["nombre_etablissements_ouverts"])),
+            du_compte("Chiffre d'affaires", "chiffre_affaires"),
+            du_compte("Résultat net", "resultat_net"),
+            presentation, info_specialites, equipe,
         ],
-        source=c["source"], lu_le=c["lu_le"],
+        site=info_site, source=c["source"], lu_le=c["lu_le"], _specialites=specialites,
     )
+    for info in resultat.infos:
+        if not info.publiee:
+            info.source = info.date = ""
+            info.url = None
+
+    resultat.decideurs = [
+        Element(f"{p['prenom']} {p['nom']}", (p["titre"] or "") + (" · confirmé par le registre" if p["confirme_registre"] else ""),
+                SOURCE_SITE, p["lu_le"], p["source_url"])
+        for p in q("SELECT * FROM personnes WHERE siren = ? AND decideur = 1 ORDER BY rang DESC, id")]
+    resultat.dirigeants = [
+        Element(" ".join(v for v in ((d["prenoms"] or "").split(" ")[0].title(), (d["nom"] or "").title()) if v)
+                or (d["denomination"] or ""), d["qualite"] or "", d["source"], d["lu_le"], c["source_url"])
+        for d in q("SELECT * FROM dirigeants WHERE siren = ? AND protege = 0 ORDER BY id")]
+    resultat.telephones = [
+        Element(t["numero"], t["type"], SOURCE_SITE if t["source"] == "site" else t["source"], t["lu_le"], t["source_url"])
+        for t in q("SELECT * FROM telephones WHERE siren = ? ORDER BY source = 'site' DESC, type, numero")]
+    resultat.emails = [
+        Element(e["adresse"],
+                fiabilite(e["statut"], e["verification"])
+                + (f" · {e['prenom']} {e['nom']}" if e["prenom"] else ""),
+                (SOURCE_SITE if e["source_url"] else "déduite du format publié sur le site")
+                + (f" · vérifiée par {e['verifie_par']} le {e['verifie_le'][:10]}" if e["verifie_le"] else ""),
+                e["lu_le"], e["source_url"])
+        for e in q("SELECT * FROM emails WHERE siren = ? ORDER BY verification = 'invalide', statut, adresse")]
+    resultat.linkedin = [
+        Element(l["url"], f"{l['prenom']} {l['nom']}", l["source"], l["lu_le"], l["url"])
+        for l in q("SELECT * FROM liens_linkedin WHERE siren = ? AND url IS NOT NULL ORDER BY prenom")]
+    resultat.signaux = [
+        Element(s["signal"], s["extrait"] or "", SOURCE_SITE if s["source"] == "site" else s["source"], s["lu_le"],
+                # un signal d'absence (« aucun conseiller cité ») vaut pour toutes les pages lues du site
+                s["source_url"] or (info_site.url if s["source"] == "site" else None))
+        for s in q("SELECT * FROM signaux WHERE siren = ? ORDER BY signal")]
+    return resultat
+
+
+def resume_court(f: Fiche) -> str:
+    """Pour le tableau : « 28 ans · 10 à 19 salariés »."""
+    depuis = f.valeur("Depuis")
+    morceaux = []
+    if depuis != NON_PUBLIE and "(" in depuis:
+        morceaux.append(depuis.rsplit("(", 1)[1].rstrip(")"))
+    else:
+        morceaux.append("ancienneté non publiée")
+    eff = f.valeur("Effectif")
+    morceaux.append(eff.split(" (")[0] if eff != NON_PUBLIE else "effectif non publié")
+    return " · ".join(morceaux)

@@ -177,3 +177,8 @@ Lot A (OpenStreetMap pour tous les métiers, LinkedIn, domaine deviné) fait :
 - app/emails/reoon.py : adapté de verify_reoon de Sellbird (mode power) ; verdicts vérifiée / risquée (accepte tout) / invalide / non concluante ; clé refusée (401/403) ou crédits épuisés (402 ou message) → arrêt propre ; httpx tenu à WARNING (la clé passe dans l'adresse de la requête).
 - app/emails/verification.py : verifier_emails() pour les cabinets sélectionnés ; déduites d'abord, puis publiées, puis générales ; 4 en parallèle, 2/s ; résultat + détail + service + date sur la ligne (colonnes emails.verification, verification_detail, verifie_par, verifie_le) ; utilisation_reoon par mois ; relance sans revérifier. Sans clé : rien n'est envoyé. fiabilite() = libellé affiché (vérifiée, risquée, invalide, sinon publiée / générale / déduite).
 - tests/test_verification_emails.py (réponses Reoon fictives).
+
+Étape 6 (spécialités du CGP, cibles proposées, fiche complète) faite :
+- app/cgp.py : lire_site_cgp(url) (facultatif, mêmes règles de politesse, témoignages ignorés) → spécialités (Transmission, Chefs d'entreprise, Retraite, Immobilier, Professions libérales, Expatriés, Fiscalité, Prévoyance) avec extrait et page ; cibles_proposees(spécialités) → les 9 cibles en deux groupes, proposées cochées avec leurs raisons (CORRESPONDANCE) ; sans spécialité : notaires + experts-comptables.
+- app/contexte.py : Fiche avec infos (Info : libellé, valeur, source, date, page), site, decideurs, dirigeants (registre, protégés exclus), telephones (site puis OSM), emails (fiabilité Reoon ou origine), linkedin, signaux (Element). Une info « non publiée » n'a ni source ni date. resume_court() pour le tableau.
+- tests/test_cgp_et_fiche.py + tests/sites_fictifs/cgp/.
