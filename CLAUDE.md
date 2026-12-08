@@ -1,7 +1,7 @@
 # Projet : Prospecteur Charlie (Charlie Club)
 
 ## Le but
-Application locale pour CGP (conseillers en gestion de patrimoine), distribuée aux membres de Charlie Club. Le CGP choisit des métiers prescripteurs (notaires, experts-comptables, avocats d'affaires, agents immobiliers, courtiers…), une ville et un rayon. L'application trouve les cabinets autour de lui, lit leur site, trouve les décideurs, leurs téléphones et e-mails, résume la situation de chaque cabinet et les classe par priorité selon les spécialités du CGP. Le CGP contacte lui-même et suit chaque cabinet dans un tableau de bord.
+Application locale pour CGP (conseillers en gestion de patrimoine), distribuée aux membres de Charlie Club. Le CGP choisit des métiers prescripteurs (notaires, experts-comptables, avocats d'affaires, agents immobiliers, courtiers…) et/ou des clients directs (professions libérales : médecins, dentistes, pharmacies, ingénierie), une ville et un rayon. L'application trouve les cabinets autour de lui, lit leur site, trouve les décideurs, leurs téléphones et e-mails, et prépare une FICHE DE CONTEXTE par cabinet (ce qu'il fait, où, depuis quand, combien ils sont, chiffre d'affaires si publié). Pas de note de priorité. Le CGP contacte lui-même et suit chaque cabinet dans un tableau de bord.
 L'application n'écrit et n'envoie AUCUN mail, ne passe aucun appel, n'utilise AUCUNE IA.
 
 ## Qui je suis
@@ -23,7 +23,7 @@ On reprend TOUT jusqu'à la vérification des e-mails, avec la même qualité, e
 - sellbird/collectors/people.py : repérage des personnes (cartes nom + titre, phrases « fondée par… », schema.org, exclusion des témoignages et anciens associés, 2 décideurs maximum, noms avec accents). Voir tests/test_people_finder_fr.py.
 - sellbird/integrations/email_finder.py : adresses publiées (y compris masquées), déduction du format, vérification (Reoon), statuts vérifié / risqué / deviné / invalide, adresses générales (contact@, accueil@).
 - La sécurité réseau de Sellbird (adresses publiques seulement, contrôle des redirections), les délais entre requêtes et le respect de robots.txt.
-- La note de pertinence (sellbird/fit.py et la notation de scout.py), MAIS sans IA, par règles.
+- (Abandonné le 8/12/2026 : la note de pertinence de sellbird/fit.py et scout.py n'est plus reprise, remplacée par la fiche de contexte.)
 On RETIRE : écriture et envoi de mails, relances, gestion des réponses, chauffe de boîte mail, LinkedIn, SMS, réseaux sociaux, veille de marque, webhooks, connexion à Claude ou Codex (brain.py, writer, handler, sender, trainer, humanize, offer), et toute dépendance à un abonnement IA.
 
 ## Ce qu'on ajoute pour la France et les CGP
@@ -33,16 +33,17 @@ On RETIRE : écriture et envoi de mails, relances, gestion des réponses, chauff
 - Lecture du site du CGP lui-même (facultatif) pour repérer ses spécialités par mots-clés : transmission, chefs d'entreprise, retraite, immobilier, professions libérales, expatriés…
 - Correspondance spécialités → cibles proposées (ex. transmission → notaires, avocats d'affaires ; chefs d'entreprise → experts-comptables ; immobilier → agents immobiliers, courtiers).
 - Signaux CGP sur les sites des cabinets, par mots-clés et règles : transmission, cession, succession, donation, création d'entreprise, patrimoine, recrutement, partenaires cités (et absence de partenaire CGP), taille de l'équipe.
-- Résumé « Situation » en quelques phrases, construit SANS IA à partir de phrases types remplies avec ce qui a été trouvé.
-- Note de priorité sur 100, expliquée (« pourquoi il est en tête »), selon les spécialités du CGP, la distance, le décideur trouvé et la fiabilité de l'e-mail.
+- Fiche de contexte par cabinet, construite SANS IA avec ce qui est publié : activité, lieu et distance, ancienneté, effectif (et son année), établissements, chiffre d'affaires et résultat (dernière année publiée) ; puis, à l'étape 4, la présentation, les spécialités et la taille de l'équipe lues sur le site. Une information absente s'affiche « non publiée » : ne jamais inventer.
+- Pas de note de priorité visible : la liste est triée par distance (tranches de 1 km), puis le plus ancien d'abord.
 - Tableau de bord : filtres, recherche, suivi manuel (À contacter, Contacté, RDV pris, Pas intéressé), date de RDV, notes, sources cliquables, export Excel.
 - Relancer une recherche ajoute seulement les nouveaux cabinets, sans toucher au suivi ni aux notes.
 
 ## Les 5 écrans (fidèles à docs/maquette/maquette.pdf)
-1. Nouvelle recherche : 1 · Votre cabinet (site facultatif + spécialités), 2 · Vos cibles (proposées, modifiables), 3 · La zone (ville, rayon 10/20/30/50 km, estimation du nombre de cabinets), bouton Chercher.
-2. Recherche en cours : barre de progression et 5 étapes (lister, trouver les sites, lire les sites, vérifier les e-mails, classer), bouton « Voir les premiers résultats », bouton Arrêter.
-3. Mes prescripteurs : compteurs par statut, filtres, tableau (cabinet + signaux, décideur, téléphone + e-mail avec fiabilité, priorité, suivi), export Excel.
-4. Fiche d'un cabinet : situation, raison de la priorité, personnes, sources, suivi, notes, suppression du cabinet.
+1. Nouvelle recherche : 1 · Votre cabinet (site facultatif + spécialités), 2 · Vos cibles (proposées, modifiables ; deux groupes : Prescripteurs et Clients directs), 3 · La zone (ville, rayon 10/20/30/50 km, estimation du nombre de cabinets), bouton Chercher.
+2. Recherche en cours : barre de progression et 5 étapes (lister, trouver les sites, lire les sites, vérifier les e-mails, préparer les fiches), bouton « Voir les premiers résultats », bouton Arrêter.
+3. Mes prospects (adresse /prospects) : compteurs par statut, filtres (métier, Prescripteurs / Clients directs, e-mail vérifié), tableau (cabinet + type + signaux, décideur, téléphone + e-mail avec fiabilité, contexte court : ancienneté · effectif, suivi), export Excel. Trié par distance puis ancienneté.
+4. Fiche d'un cabinet : fiche de contexte (« non publiée » si absent), ce que dit son site, personnes, sources, suivi, notes, suppression du cabinet. Plus de priorité ni de « pourquoi il est en tête ».
+Ces écrans 1 à 4 s'écartent de la maquette sur ces points (décision du 8 décembre 2026).
 5. Réglages : clé Reoon (option), clé Serper (option), ville et site du cabinet, dossier de données, sauvegarde, suppression des contacts sans suite depuis 6 mois.
 Style Charlie Club : fond #07100c, panneaux #0d1c15, bordures #1f3b2d, texte #eef5f1, secondaire #a9bdb3, accent #3ec088, police Inter, titres en accent Instrument Serif italique. Champs alignés, peu de texte, rien de coupé sur petit écran.
 
@@ -69,7 +70,7 @@ Style Charlie Club : fond #07100c, panneaux #0d1c15, bordures #1f3b2d, texte #ee
 3. Recherche des sites web (OpenStreetMap, puis Serper en option) + mesure du taux trouvé.
 4. Lecture des sites : personnes, téléphones, e-mails, signaux (adaptés de Sellbird) + banc de tests.
 5. Vérification des e-mails (Reoon, option).
-6. Spécialités du CGP, cibles proposées, note de priorité, résumé « Situation ».
+6. Spécialités du CGP, cibles proposées (prescripteurs et clients directs), fiche de contexte complète (registre + site). Pas de note de priorité.
 7. Écrans branchés : recherche en arrière-plan avec progression, tableau de bord, fiche.
 8. Suivi, notes, export Excel, réglages.
 9. .exe, GitHub Actions, mise en ligne.
@@ -102,13 +103,13 @@ Si 8770 est pris, il essaie 8771 à 8779 et ouvre le navigateur sur le port util
   69.10 : 885 avocats sur 923 repérés par l'annuaire du CNB, 66 notaires sur 84 par l'IDCC 2205. Les « inconnu » sont surtout des entrepreneurs individuels (438 sur 527) sans autre indice. Écartés : unités cessées, ou seuls établissements fermés dans la zone.
 
 Décisions du 8 décembre 2026, après le test réel :
-- Volume : avant de chercher les sites, on SÉLECTIONNE. Seulement les métiers cochés ; pas les entrepreneurs individuels (nature 1000) sans salarié (tranche NN, 00 ou absente) ; puis les 150 plus pertinents, score sur 100 expliqué : taille (40), proximité (40), dirigeant nommé (20). Le CGP pourra demander « 150 de plus ».
+- Volume : avant de chercher les sites, on SÉLECTIONNE. Seulement les métiers cochés ; pas les entrepreneurs individuels (nature 1000) sans salarié (tranche NN, 00 ou absente) ; puis les 150 plus pertinents, score sur 100 expliqué : taille (40), proximité (40), dirigeant nommé (20) — score REMPLACÉ le même jour par le tri distance puis ancienneté (voir plus bas). Le CGP pourra demander « 150 de plus ».
 - Refus de prospection : cachés par défaut (pas sélectionnés), option « afficher quand même » prévue à l'étape 7 ; toujours stockés et comptés. À FAIRE CONFIRMER PAR UN JURISTE.
 - 69.10 « inconnu » : pas sélectionnés. Plus tard, montrés seulement si la lecture du site (étape 4) confirme notaire ou avocat.
 - Vitesse : 8 cabinets en parallèle, mais toujours 1 à 2 s entre deux pages d'un même site.
 
 Étape 3 (sites web) faite, sans toucher aux écrans :
-- app/selection.py : candidats() et selectionner() (lots de 150, rappel = « 150 de plus » ; option afficher_refus). Table selections (rang, score, explication).
+- app/selection.py : candidats() et selectionner() (lots de 150, rappel = « 150 de plus » ; option afficher_refus). Table selections (rang, raison).
 - app/sites/osm.py : une requête Overpass par zone (office=* et shop=estate_agent avec website ou contact:website, rayon + 1,5 km), 2 miroirs, reprise après 429/5xx ; rapprochement nom (mots distinctifs, sans formes juridiques ni « & associés ») + distance ≤ 1,5 km.
 - app/sites/serper.py : seulement si une clé existe (coffre Windows : service « prospecteur-charlie », nom « serper », ou SERPER_API_KEY) ; « nom + ville » ; recherches comptées par mois (table utilisation_serper).
 - app/sites/filtres.py : LA liste des domaines refusés (annuaires, réseaux sociaux, plateformes), en un seul endroit. *.notaires.fr et *.avocat.fr acceptés sauf leurs pages d'annuaire.
@@ -121,5 +122,22 @@ Décisions du 8 décembre 2026, après le test réel :
 - Test réel Lille 10 km (8/12/2026), sans Serper : 150 sélectionnés, 10 sites trouvés (7 %), 3 douteux, 137 non trouvés ; notaires 0/26, avocats 0/32, experts-comptables 4/49, agents immobiliers 6/39. Sites en 69 s.
   Cause : OpenStreetMap ne connaît presque pas ces cabinets (558 lieux avec un site dans la zone, dont 5 notaires et 2 avocats). Le rapprochement par nom n'est pas en cause. Serper sera nécessaire pour un vrai taux.
   Overpass : overpass-api.de souvent saturé (502) ; les miroirs kumi.systems et private.coffee renvoient 200 avec une page d'erreur (base absente). Corrigé : page d'erreur = essai suivant, attente doublée à chaque essai (5, 10, 20 s…), 3 tours.
-  À revoir : le score de taille fait monter de grosses structures qui ne sont pas des prescripteurs (ex. Crédit Mutuel Caution Habitat, une association nationale d'assistance fiscale).
-Prochaine étape : l'étape 4 (lecture des sites).
+  Le score de taille faisait monter de grosses structures qui ne sont pas des prescripteurs (Crédit Mutuel Caution Habitat, une association nationale d'assistance fiscale) : réglé par le changement de cap (associations et GE écartés, plus de score).
+
+Décisions du 8 décembre 2026 (changement de cap produit) :
+- Plus de note de priorité visible. Une FICHE DE CONTEXTE par cabinet : ce qu'il fait, où, depuis combien de temps, combien ils sont, chiffre d'affaires si publié. Sélection des 150 par filtres + distance : tranches de 1 km, puis le plus ancien d'abord. Aucun score affiché ni stocké.
+- Nouvelles cibles « clients directs » (professions libérales), à côté des prescripteurs : médecins (86.21Z, 86.22A/B/C), dentistes (86.23Z), pharmacies (47.73Z), ingénierie (71.12B). Codes vérifiés auprès de l'API le 8/12/2026 ; équivalents NAF 2025 lus dans l'API : 86.21Y, 86.22Y, 86.23Y, 47.73Y, 71.12Y (encore refusés ; 71.12Y regroupera aussi les géomètres). Pour ces métiers, les entrepreneurs individuels sans salarié sont GARDÉS. Toujours des professionnels, jamais de particuliers.
+- Stockés en plus (source et date) : date de création, nombre d'établissements (tous et ouverts), tranche d'effectif + son année, catégorie d'entreprise + son année, finances publiées (table finances : CA et résultat net par année ; l'API n'en donne qu'une année, et pas toujours).
+- Écartés avant sélection, toujours stockés et comptés avec la raison : associations et fondations (nature 9xxx), grandes entreprises (GE), entrepreneurs individuels sans salarié (prescripteurs seulement), refus de prospection, 69.10 « inconnu ».
+- Mois et année de naissance des dirigeants : NE PAS stocker pour l'instant (donnée personnelle, en attente d'avis juridique). Un test vérifie qu'ils n'arrivent jamais dans la base.
+- Ne jamais inventer : une information absente s'affiche « non publiée ». La date 1900-01-01 de l'INSEE (date inconnue) compte comme non publiée.
+- L'écran 3 s'appelle « Mes prospects ».
+
+Changement de cap fait :
+- app/registre/metiers.py : familles médecins, dentaire, pharmacie, ingénierie ; type_cible() (prescripteur / client direct) ; libellés NAF ; libellés exacts des tranches d'effectif.
+- app/base.py : colonnes annee_categorie_entreprise, nombre_etablissements, nombre_etablissements_ouverts ; table finances ; selections sans score (rang + raison, ex. « 1,2 km · créé en 1998 »).
+- app/selection.py : trier() renvoie les choix ET les écartés comptés par raison ; candidats(), selectionner() (lots de 150).
+- app/contexte.py : fiche(connexion, siren) → lignes Activité, Où, Depuis, Effectif, Établissements, Chiffre d'affaires, Résultat net ; « non publiée » si absent.
+- Écrans (encore fictifs) : menu et titre « Mes prospects », /prospects, filtre Prescripteurs / Clients directs, colonne Contexte, fiche de contexte sur l'écran 4, cibles en deux groupes sur l'écran 1, un 6e cabinet fictif client direct (dentiste).
+- tests/test_selection.py, tests/test_contexte.py, tests/donnees_api/sante_86.21Z.json ; tests du registre et des écrans mis à jour.
+Prochaine étape : l'étape 4 (lecture des sites), qui extraira aussi la présentation de l'activité, les spécialités et la taille de l'équipe.

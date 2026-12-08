@@ -7,29 +7,30 @@
 </script>
 
 <div x-data="ficheCabinet()">
-  <a class="retour" href="/prescripteurs">← Mes prescripteurs</a>
+  <a class="retour" href="/prospects">← Mes prospects</a>
 
   <header class="entete fiche-entete">
     <div>
-      <p class="surtitre">{{ cabinet.metier }} · {{ cabinet.ville }} · {{ cabinet.distance_km }} km</p>
+      <p class="surtitre">{{ cabinet.type }} · {{ cabinet.metier }} · {{ cabinet.ville }} · {{ cabinet.distance_km }} km</p>
       <h1 class="titre">{{ cabinet.nom }}</h1>
       <div class="pastilles">
         {% for e in cabinet.etiquettes %}<span class="signal">{{ e }}</span>{% endfor %}
         {% if cabinet.etiquette_neutre %}<span class="signal signal-neutre">{{ cabinet.etiquette_neutre }}</span>{% endif %}
       </div>
     </div>
-    <div class="priorite-fiche">
-      <small>Priorité</small>
-      <strong class="prio-{{ cabinet.priorite }}">{{ cabinet.priorite }} · {{ cabinet.score }} / 100</strong>
-    </div>
   </header>
 
   <div class="grille-2">
     <div class="pile">
       <section class="panneau">
-        <h2 class="panneau-titre">Situation</h2>
-        <p class="situation">{{ cabinet.situation }}</p>
-        <p class="pourquoi">Pourquoi cette priorité : {{ cabinet.pourquoi }}</p>
+        <h2 class="panneau-titre">Contexte</h2>
+        <dl class="contexte">
+          {% for libelle, valeur in cabinet.contexte %}
+          <div><dt>{{ libelle }}</dt><dd class="{{ 'non-publie' if valeur == 'non publiée' }}">{{ valeur }}</dd></div>
+          {% endfor %}
+        </dl>
+        <p class="etiquette-champ">Ce que dit son site</p>
+        <p class="situation">{{ cabinet.presentation or "non publiée (site pas encore lu)" }}</p>
       </section>
 
       <section class="panneau">

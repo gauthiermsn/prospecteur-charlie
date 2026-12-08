@@ -1,0 +1,147 @@
+{
+  "results": [
+    {
+      "siren": "900000501",
+      "nom_complet": "DOCTEUR JEANNE EXEMPLE",
+      "nom_raison_sociale": "DOCTEUR JEANNE EXEMPLE",
+      "sigle": null,
+      "activite_principale": "86.21Z",
+      "nature_juridique": "1000",
+      "etat_administratif": "A",
+      "date_creation": "2012-09-03",
+      "tranche_effectif_salarie": "NN",
+      "annee_tranche_effectif_salarie": null,
+      "categorie_entreprise": "PME",
+      "statut_diffusion": "O",
+      "opposition_diffusion_commerciale": false,
+      "complements": {
+        "est_avocat": false,
+        "liste_idcc": null
+      },
+      "dirigeants": [
+        {
+          "nom": "EXEMPLE",
+          "prenoms": "Jeanne",
+          "qualite": "Gérant",
+          "type_dirigeant": "personne physique",
+          "annee_de_naissance": "1975",
+          "date_de_naissance": "1975-04",
+          "nationalite": "Française"
+        }
+      ],
+      "matching_etablissements": [
+        {
+          "siret": "90000050100011",
+          "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.01",
+          "longitude": "3.0",
+          "etat_administratif": "A",
+          "est_siege": true,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null,
+          "activite_principale": "86.21Z"
+        }
+      ],
+      "siege": {
+        "siret": "90000050100011",
+        "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+        "code_postal": "99000",
+        "libelle_commune": "EXEMPLEVILLE",
+        "latitude": "50.01",
+        "longitude": "3.0",
+        "etat_administratif": "A",
+        "est_siege": true,
+        "liste_idcc": null,
+        "liste_enseignes": null,
+        "nom_commercial": null,
+        "activite_principale": "86.21Z"
+      },
+      "activite_principale_naf25": "86.21Y",
+      "annee_categorie_entreprise": "2024",
+      "nombre_etablissements": 1,
+      "nombre_etablissements_ouverts": 1,
+      "finances": null
+    },
+    {
+      "siren": "900000502",
+      "nom_complet": "SELARL MEDICALE EXEMPLE",
+      "nom_raison_sociale": "SELARL MEDICALE EXEMPLE",
+      "sigle": null,
+      "activite_principale": "86.21Z",
+      "nature_juridique": "5785",
+      "etat_administratif": "A",
+      "date_creation": "1998-01-15",
+      "tranche_effectif_salarie": "11",
+      "annee_tranche_effectif_salarie": "2024",
+      "categorie_entreprise": "PME",
+      "statut_diffusion": "O",
+      "opposition_diffusion_commerciale": false,
+      "complements": {
+        "est_avocat": false,
+        "liste_idcc": null
+      },
+      "dirigeants": [
+        {
+          "nom": "EXEMPLE",
+          "prenoms": "Jeanne",
+          "qualite": "Gérant",
+          "type_dirigeant": "personne physique",
+          "annee_de_naissance": "1975",
+          "date_de_naissance": "1975-04",
+          "nationalite": "Française"
+        }
+      ],
+      "matching_etablissements": [
+        {
+          "siret": "90000050200011",
+          "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.01",
+          "longitude": "3.0",
+          "etat_administratif": "A",
+          "est_siege": true,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null,
+          "activite_principale": "86.21Z"
+        }
+      ],
+      "siege": {
+        "siret": "90000050200011",
+        "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+        "code_postal": "99000",
+        "libelle_commune": "EXEMPLEVILLE",
+        "latitude": "50.01",
+        "longitude": "3.0",
+        "etat_administratif": "A",
+        "est_siege": true,
+        "liste_idcc": null,
+        "liste_enseignes": null,
+        "nom_commercial": null,
+        "activite_principale": "86.21Z"
+      },
+      "activite_principale_naf25": "86.21Y",
+      "annee_categorie_entreprise": "2024",
+      "nombre_etablissements": 3,
+      "nombre_etablissements_ouverts": 2,
+      "finances": {
+        "2023": {
+          "ca": 1250000,
+          "resultat_net": -12500
+        },
+        "2024": {
+          "ca": 1480000,
+          "resultat_net": 95000
+        }
+      }
+    }
+  ],
+  "total_results": 2,
+  "page": 1,
+  "per_page": 25,
+  "total_pages": 1
+}

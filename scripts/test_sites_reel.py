@@ -21,11 +21,12 @@ from app.base import ouvrir_base  # noqa: E402
 from app.registre import metiers as M  # noqa: E402
 from app.registre.client import ErreurRegistre  # noqa: E402
 from app.registre.recherche import lancer_recherche  # noqa: E402
-from app.selection import selectionner  # noqa: E402
+from app.selection import selectionner, trier  # noqa: E402
 from app.sites import serper  # noqa: E402
 from app.sites.recherche_sites import chercher_sites  # noqa: E402
 
-ORDRE = ["notaire", "avocat", "expert-comptable", "agent immobilier", "courtier"]
+ORDRE = ["notaire", "avocat", "expert-comptable", "agent immobilier", "courtier",
+         "médecin", "dentiste", "pharmacie", "ingénierie"]
 
 
 def pourcent(part, total):
@@ -47,7 +48,9 @@ async def principal(args):
             lot = selectionner(connexion, registre.recherche_id, metiers, taille_lot=args.max)
             t_selection = time.monotonic() - debut
             print(f"\nRegistre : {registre.nb_trouves} cabinets en {t_registre:.0f} s. "
-                  f"Sélectionnés : {len(lot)} (au plus {args.max}).")
+                  f"Sélectionnés : {len(lot)} (au plus {args.max}), par distance puis ancienneté.")
+            for raison, nombre in trier(connexion, registre.recherche_id, metiers).ecartes.most_common():
+                print(f"  Écartés avant sélection : {nombre} · {raison}")
 
             sites = await chercher_sites(connexion, registre.recherche_id, cle_serper=cle)
         finally:

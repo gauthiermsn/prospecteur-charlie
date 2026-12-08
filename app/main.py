@@ -36,9 +36,9 @@ def recherche_en_cours(request: Request):
     return afficher(request, "recherche_en_cours.html", "recherche")
 
 
-@app.get("/prescripteurs", response_class=HTMLResponse)
-def prescripteurs(request: Request):
-    return afficher(request, "prescripteurs.html", "prescripteurs", cabinets=CABINETS)
+@app.get("/prospects", response_class=HTMLResponse)
+def prospects(request: Request):
+    return afficher(request, "prospects.html", "prospects", cabinets=CABINETS)
 
 
 @app.get("/cabinet/{cabinet_id}", response_class=HTMLResponse)
@@ -46,7 +46,7 @@ def fiche_cabinet(request: Request, cabinet_id: int):
     cabinet = trouver_cabinet(cabinet_id)
     if cabinet is None:
         raise HTTPException(status_code=404, detail="Cabinet introuvable")
-    return afficher(request, "cabinet.html", "prescripteurs", cabinet=cabinet)
+    return afficher(request, "cabinet.html", "prospects", cabinet=cabinet)
 
 
 @app.get("/reglages", response_class=HTMLResponse)

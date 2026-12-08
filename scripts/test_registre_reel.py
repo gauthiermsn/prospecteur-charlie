@@ -24,7 +24,9 @@ from app.registre.recherche import lancer_recherche  # noqa: E402
 
 FAMILLE_DE = {"notaire": "juridique", "avocat": "juridique", "autre juridique": "juridique",
               "inconnu": "juridique", "expert-comptable": "comptable",
-              "agent immobilier": "immobilier", "courtier": "credit"}
+              "agent immobilier": "immobilier", "courtier": "credit",
+              "médecin": "medecins", "dentiste": "dentaire", "pharmacie": "pharmacie",
+              "ingénierie": "ingenierie"}
 ORDRE = list(FAMILLE_DE)
 
 

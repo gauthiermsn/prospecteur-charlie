@@ -63,8 +63,10 @@ class FauxRegistre:
             return httpx.Response(200, json=charger("geocodage_vide.json"))
         code, page = params["activite_principale"], params["page"]
         assert params["per_page"] == "25" and "," not in code  # un code par requête
-        if code in ("69.10Y", "66.19H"):
+        if code.endswith(("Y", "H")):  # codes NAF 2025 : encore refusés par l'API
             return httpx.Response(400, json=charger("code_refuse.json"))
+        if code == "86.21Z":
+            return httpx.Response(200, json=charger("sante_86.21Z.json"))
         if code == "69.10Z":
             return httpx.Response(200, json=charger(f"juridique_69.10Z_page{page}.json"))
         if code == "66.19B":
@@ -387,3 +389,41 @@ def test_tailles():
 
 def test_distance():
     assert distance_km(50.0, 3.0, 51.0, 3.0) == pytest.approx(111.19, abs=0.05)
+
+
+# ---------- Clients directs et données en plus ----------
+
+def test_metiers_clients_directs():
+    assert M.FAMILLES["medecins"].codes[:4] == ("86.21Z", "86.22A", "86.22B", "86.22C")
+    assert M.FAMILLES["dentaire"].codes[0] == "86.23Z"
+    assert M.FAMILLES["pharmacie"].codes[0] == "47.73Z"
+    assert M.FAMILLES["ingenierie"].codes[0] == "71.12B"
+    assert M.type_cible("médecin") == M.type_cible("ingénierie") == M.CLIENT_DIRECT
+    assert M.type_cible("notaire") == M.type_cible("courtier") == M.PRESCRIPTEUR
+    for metier, (famille, categorie) in M.METIERS.items():
+        assert famille in M.FAMILLES and all(c in M.LIBELLES_NAF for c in M.FAMILLES[famille].codes)
+
+
+def test_medecins_donnees_en_plus_et_finances(base):
+    bilan, faux = rechercher(base, metiers=("medecins",))
+    codes = [p["activite_principale"] for chemin, p in faux.appels if "activite_principale" in p]
+    assert set(codes) == set(M.FAMILLES["medecins"].codes)
+    assert sum("86.2" in a and "Code ignoré" in a for a in bilan.avertissements) == 2  # 86.21Y, 86.22Y
+    assert bilan.categories["médecin"].nombre == 2
+
+    c = base.execute("SELECT * FROM cabinets WHERE siren = '900000502'").fetchone()
+    assert (c["categorie"], c["nombre_etablissements"], c["nombre_etablissements_ouverts"],
+            c["annee_categorie_entreprise"], c["date_creation"]) == ("médecin", 3, 2, "2024", "1998-01-15")
+    finances = base.execute("SELECT annee, chiffre_affaires, resultat_net, source, lu_le FROM finances "
+                            "WHERE siren = '900000502' ORDER BY annee").fetchall()
+    assert [tuple(f)[:3] for f in finances] == [("2023", 1250000, -12500), ("2024", 1480000, 95000)]
+    assert all(f["source"] and f["lu_le"] for f in finances)
+    assert base.execute("SELECT COUNT(*) FROM finances WHERE siren = '900000501'").fetchone()[0] == 0
+
+
+def test_mois_et_annee_de_naissance_jamais_stockes(base):
+    rechercher(base, metiers=("medecins", "notaires"))
+    tout = []
+    for (table,) in base.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+        tout += [str(v) for ligne in base.execute(f"SELECT * FROM {table}") for v in tuple(ligne)]
+    assert not any(v in ("1975", "1975-04", "1970", "1970-01", "Française") for v in tout)

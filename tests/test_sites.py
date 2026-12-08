@@ -13,7 +13,7 @@ import pytest
 
 from app.base import ouvrir_base
 from app.registre.client import Rythme
-from app.selection import candidats, noter, selectionner
+from app.selection import selectionner
 from app.sites import osm, serper
 from app.sites.filtres import (mots_distinctifs, nom_correspond_domaine, raison_refus,
                                similarite_noms)
@@ -53,13 +53,14 @@ def creer_recherche(connexion, rayon=10):
 
 
 def ajouter(connexion, recherche_id, siren, nom, categorie, lat, *, tranche="11", nature="5485",
-            opposition=0, dirigeant=True, distance=None):
+            opposition=0, dirigeant=True, distance=None, taille_entreprise="PME", creation="2010-05-01"):
     maintenant = datetime.now().isoformat()
     connexion.execute(
         """INSERT INTO cabinets (siren, nom, categorie, raison_categorie, nature_juridique,
-           tranche_effectif, opposition_prospection, source, source_url, lu_le)
-           VALUES (?, ?, ?, 'test', ?, ?, ?, 'test', 'https://exemple.test', ?)""",
-        (siren, nom, categorie, nature, tranche, opposition, maintenant))
+           tranche_effectif, categorie_entreprise, date_creation, opposition_prospection,
+           source, source_url, lu_le)
+           VALUES (?, ?, ?, 'test', ?, ?, ?, ?, ?, 'test', 'https://exemple.test', ?)""",
+        (siren, nom, categorie, nature, tranche, taille_entreprise, creation, opposition, maintenant))
     distance = distance if distance is not None else round((lat - 50.0) * 111.19, 2)
     connexion.execute("INSERT INTO etablissements VALUES (?, ?, 'adresse', '99000', 'EXEMPLEVILLE', ?, 3.0, ?, 1, 'test', ?)",
                       (siren + "00011", siren, lat, distance, maintenant))
@@ -75,46 +76,6 @@ def base(tmp_path):
     connexion = ouvrir_base(tmp_path / "test.sqlite")
     yield connexion
     connexion.close()
-
-
-# ---------- A. Sélection ----------
-
-def test_selection_regles(base):
-    r = creer_recherche(base)
-    ajouter(base, r, "900000201", "NOTAIRE PROCHE", "notaire", 50.01)
-    ajouter(base, r, "900000202", "AVOCAT LOIN", "avocat", 50.08, tranche="01", dirigeant=False)
-    ajouter(base, r, "900000203", "EI SANS SALARIE", "avocat", 50.01, nature="1000", tranche="NN")
-    ajouter(base, r, "900000204", "EI SANS TRANCHE", "avocat", 50.01, nature="1000", tranche=None)
-    ajouter(base, r, "900000205", "EI AVEC SALARIES", "avocat", 50.02, nature="1000", tranche="02")
-    ajouter(base, r, "900000206", "REFUSE LA PROSPECTION", "notaire", 50.01, opposition=1)
-    ajouter(base, r, "900000207", "JURIDIQUE INCONNU", "inconnu", 50.01)
-    ajouter(base, r, "900000208", "COMPTABLE NON COCHE", "expert-comptable", 50.01)
-
-    choisis = candidats(base, r, ["notaires", "avocats"])
-    assert [c.siren for c in choisis] == ["900000201", "900000205", "900000202"]
-    assert choisis[0].explication == "10 à 49 salariés (+28) · 1,1 km (+36) · dirigeant nommé (+20)"
-    assert choisis[0].score == 84
-
-    # Refus de prospection : caché par défaut, visible avec l'option
-    avec_refus = candidats(base, r, ["notaires", "avocats"], afficher_refus=True)
-    assert "900000206" in [c.siren for c in avec_refus]
-
-
-def test_selection_par_lots_de_150(base):
-    r = creer_recherche(base)
-    for i in range(320):
-        ajouter(base, r, f"9100{i:05d}", f"CABINET {i}", "notaire", 50.0 + i / 10000)
-    premier = selectionner(base, r, ["notaires"])
-    deuxieme = selectionner(base, r, ["notaires"])  # « 150 de plus »
-    troisieme = selectionner(base, r, ["notaires"])
-    assert (len(premier), len(deuxieme), len(troisieme)) == (150, 150, 20)
-    assert not {c.siren for c in premier} & {c.siren for c in deuxieme}
-    assert base.execute("SELECT MAX(rang) FROM selections").fetchone()[0] == 320
-
-
-def test_note_bornee():
-    assert noter("53", 0.0, 10, True)[0] == 100
-    assert noter(None, 10.0, 10, False)[0] == 0
 
 
 # ---------- B. Filtres ----------

@@ -77,15 +77,18 @@ def _enregistrer_cabinet(connexion, entreprise, categorie, raison, courtier, eta
     curseur = connexion.execute(
         """INSERT OR IGNORE INTO cabinets (siren, nom, sigle, categorie, raison_categorie,
            courtier_probable, code_naf, nature_juridique, date_creation, tranche_effectif,
-           annee_effectif, categorie_entreprise, est_avocat, liste_idcc, opposition_prospection,
+           annee_effectif, categorie_entreprise, annee_categorie_entreprise, nombre_etablissements,
+           nombre_etablissements_ouverts, est_avocat, liste_idcc, opposition_prospection,
            statut_diffusion, premiere_recherche, source, source_url, lu_le)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             siren, entreprise.get("nom_complet") or entreprise.get("nom_raison_sociale") or siren,
             entreprise.get("sigle"), categorie, raison, int(courtier),
             entreprise.get("activite_principale"), entreprise.get("nature_juridique"),
             entreprise.get("date_creation"), entreprise.get("tranche_effectif_salarie"),
             entreprise.get("annee_tranche_effectif_salarie"), entreprise.get("categorie_entreprise"),
+            entreprise.get("annee_categorie_entreprise"), _entier(entreprise.get("nombre_etablissements")),
+            _entier(entreprise.get("nombre_etablissements_ouverts")),
             None if complements.get("est_avocat") is None else int(bool(complements.get("est_avocat"))),
             json.dumps(M._idcc_du_cabinet(entreprise)),
             None if opposition is None else int(bool(opposition)),
@@ -105,11 +108,33 @@ def _enregistrer_cabinet(connexion, entreprise, categorie, raison, courtier, eta
         )
         for dirigeant in entreprise.get("dirigeants") or []:
             _enregistrer_dirigeant(connexion, siren, dirigeant, lu_le)
+        _enregistrer_finances(connexion, siren, entreprise.get("finances"), lu_le)
     connexion.execute(
         "INSERT OR IGNORE INTO recherche_cabinets VALUES (?, ?, ?, ?)",
         (recherche_id, siren, etab.get("siret"), round(distance, 2)),
     )
     return nouveau
+
+
+def _entier(valeur):
+    try:
+        return int(valeur)
+    except (TypeError, ValueError):
+        return None
+
+
+def _enregistrer_finances(connexion, siren, finances, lu_le):
+    """Chiffre d'affaires et résultat net par année, tels que publiés (rien n'est estimé)."""
+    if not isinstance(finances, dict):
+        return
+    for annee, valeurs in finances.items():
+        if not isinstance(valeurs, dict):
+            continue
+        ca, resultat = _entier(valeurs.get("ca")), _entier(valeurs.get("resultat_net"))
+        if ca is None and resultat is None:
+            continue
+        connexion.execute("INSERT OR IGNORE INTO finances VALUES (?, ?, ?, ?, ?, ?)",
+                          (siren, str(annee), ca, resultat, SOURCE_REGISTRE, lu_le))
 
 
 def _enregistrer_dirigeant(connexion, siren, dirigeant, lu_le):

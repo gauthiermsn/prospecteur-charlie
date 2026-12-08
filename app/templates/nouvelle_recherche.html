@@ -6,8 +6,8 @@
   <header class="entete">
     <div>
       <p class="surtitre">Nouvelle recherche</p>
-      <h1 class="titre">Vos prescripteurs, <em>autour de chez vous.</em></h1>
-      <p class="sous-titre">Trois choix, puis l'outil cherche, lit les sites et classe les cabinets.</p>
+      <h1 class="titre">Vos prospects, <em>autour de chez vous.</em></h1>
+      <p class="sous-titre">Trois choix, puis l'outil cherche, lit les sites et prépare une fiche par cabinet.</p>
     </div>
   </header>
 
@@ -37,12 +37,17 @@
     <section class="panneau">
       <h2 class="panneau-titre">2 · Vos cibles <small>selon vos spécialités</small></h2>
       <div class="cibles">
-        <template x-for="c in cibles" :key="c.nom">
-          <button type="button" class="cible" :class="{ cochee: c.cochee }"
-                  :aria-pressed="c.cochee" @click="c.cochee = !c.cochee">
-            <span x-text="(c.cochee ? '✓ ' : '') + c.nom"></span>
-            <small x-text="c.cochee ? (c.raison || 'ajouté') : 'ajouter'"></small>
-          </button>
+        <template x-for="groupe in ['Prescripteurs', 'Clients directs']" :key="groupe">
+          <div class="cibles">
+            <p class="etiquette-champ" x-text="groupe"></p>
+            <template x-for="c in cibles.filter(c => c.groupe === groupe)" :key="c.nom">
+              <button type="button" class="cible" :class="{ cochee: c.cochee }"
+                      :aria-pressed="c.cochee" @click="c.cochee = !c.cochee">
+                <span x-text="(c.cochee ? '✓ ' : '') + c.nom"></span>
+                <small x-text="c.cochee ? (c.raison || 'ajouté') : 'ajouter'"></small>
+              </button>
+            </template>
+          </div>
         </template>
 
         <button type="button" class="cible cible-ajout" x-show="!ajoutOuvert" @click="ouvrirAjout()">+ Autre métier</button>
@@ -84,7 +89,7 @@
       <div><h3>2 · Trouver le site</h3><p>Le site web de chaque cabinet.</p></div>
       <div><h3>3 · Lire les sites</h3><p>Associés, téléphone, e-mail, spécialités, signaux.</p></div>
       <div><h3>4 · Vérifier</h3><p>La fiabilité de chaque e-mail (option).</p></div>
-      <div><h3>5 · Classer</h3><p>Par priorité, selon vos spécialités.</p></div>
+      <div><h3>5 · Résumer</h3><p>Une fiche de contexte par cabinet.</p></div>
     </div>
   </section>
 </div>
@@ -102,11 +107,15 @@
         { nom: "Expatriés", cochee: false },
       ],
       cibles: [
-        { nom: "Notaires", raison: "transmission", cochee: true, nombre30: 22 },
-        { nom: "Experts-comptables", raison: "chefs d'entreprise", cochee: true, nombre30: 30 },
-        { nom: "Avocats d'affaires", raison: "transmission", cochee: true, nombre30: 12 },
-        { nom: "Agents immobiliers", raison: "", cochee: false, nombre30: 41 },
-        { nom: "Courtiers en crédit", raison: "", cochee: false, nombre30: 15 },
+        { groupe: "Prescripteurs", nom: "Notaires", raison: "transmission", cochee: true, nombre30: 22 },
+        { groupe: "Prescripteurs", nom: "Experts-comptables", raison: "chefs d'entreprise", cochee: true, nombre30: 30 },
+        { groupe: "Prescripteurs", nom: "Avocats d'affaires", raison: "transmission", cochee: true, nombre30: 12 },
+        { groupe: "Prescripteurs", nom: "Agents immobiliers", raison: "", cochee: false, nombre30: 41 },
+        { groupe: "Prescripteurs", nom: "Courtiers en crédit", raison: "", cochee: false, nombre30: 15 },
+        { groupe: "Clients directs", nom: "Médecins", raison: "professions libérales", cochee: false, nombre30: 60 },
+        { groupe: "Clients directs", nom: "Dentistes", raison: "professions libérales", cochee: false, nombre30: 25 },
+        { groupe: "Clients directs", nom: "Pharmacies", raison: "", cochee: false, nombre30: 18 },
+        { groupe: "Clients directs", nom: "Bureaux d'ingénierie", raison: "", cochee: false, nombre30: 20 },
       ],
       rayon: 30,
       ajoutOuvert: false,
@@ -126,7 +135,7 @@
       ajouterMetier() {
         const nom = this.autreMetier.trim();
         if (nom && !this.cibles.some(c => c.nom.toLowerCase() === nom.toLowerCase())) {
-          this.cibles.push({ nom: nom, raison: "", cochee: true, nombre30: 10 });
+          this.cibles.push({ groupe: "Prescripteurs", nom: nom, raison: "", cochee: true, nombre30: 10 });
         }
         this.autreMetier = "";
         this.ajoutOuvert = false;

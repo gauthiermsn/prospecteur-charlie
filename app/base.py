@@ -2,7 +2,7 @@
 
 Chaque ligne garde sa source et sa date de lecture (RGPD).
 Des dirigeants, on ne garde que le nom, les prénoms et la qualité :
-ni date de naissance, ni nationalité.
+ni date (ni mois, ni année) de naissance, ni nationalité — en attente d'un avis juridique.
 """
 
 import sqlite3
@@ -52,7 +52,10 @@ CREATE TABLE IF NOT EXISTS cabinets (
     date_creation      TEXT,
     tranche_effectif   TEXT,
     annee_effectif     TEXT,
-    categorie_entreprise TEXT,
+    categorie_entreprise TEXT,           -- PME, ETI, GE (INSEE)
+    annee_categorie_entreprise TEXT,
+    nombre_etablissements INTEGER,       -- tous, y compris fermés
+    nombre_etablissements_ouverts INTEGER,
     est_avocat         INTEGER,
     liste_idcc         TEXT,            -- liste JSON
     opposition_prospection INTEGER,     -- 1 refus, 0 pas de refus, NULL inconnu (absent du RNE)
@@ -105,10 +108,20 @@ CREATE TABLE IF NOT EXISTS selections (
     recherche_id   INTEGER NOT NULL REFERENCES recherches(id) ON DELETE CASCADE,
     siren          TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
     rang           INTEGER NOT NULL,
-    score          INTEGER NOT NULL,
-    explication    TEXT NOT NULL,
+    raison         TEXT NOT NULL,       -- ex. « 1,2 km · créé en 1998 » (pas de score affiché)
     selectionne_le TEXT NOT NULL,
     PRIMARY KEY (recherche_id, siren)
+);
+
+-- Comptes publiés (chiffre d'affaires, résultat net), une ligne par année
+CREATE TABLE IF NOT EXISTS finances (
+    siren            TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    annee            TEXT NOT NULL,
+    chiffre_affaires INTEGER,           -- en euros ; NULL = non publié
+    resultat_net     INTEGER,
+    source           TEXT NOT NULL,
+    lu_le            TEXT NOT NULL,
+    PRIMARY KEY (siren, annee)
 );
 
 -- Site web de chaque cabinet (un seul, le meilleur trouvé)

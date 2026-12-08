@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block titre_onglet %}Mes prescripteurs{% endblock %}
+{% block titre_onglet %}Mes prospects{% endblock %}
 
 {% block contenu %}
 {# Les données du tableau, données à Alpine (le suivi reste en mémoire pour l'étape 1) #}
@@ -9,12 +9,12 @@
   window.STATUTS = {{ STATUTS | tojson }};
 </script>
 
-<div x-data="tableauPrescripteurs()">
+<div x-data="tableauProspects()">
   <header class="entete">
     <div>
-      <p class="surtitre">Mes prescripteurs</p>
-      <h1 class="titre">{{ cabinets | length }} cabinets, <em>autour de Lille.</em></h1>
-      <p class="sous-titre">Triés par priorité. Vous contactez, vous notez le suivi.</p>
+      <p class="surtitre">Mes prospects</p>
+      <h1 class="titre">{{ cabinets | length }} prospects, <em>autour de Lille.</em></h1>
+      <p class="sous-titre">Du plus proche au plus loin, les plus anciens d'abord. Vous contactez, vous notez le suivi.</p>
     </div>
     <div class="boutons">
       <a class="bouton" href="/">Nouvelle recherche</a>
@@ -39,7 +39,7 @@
 
   <div class="panneau tableau">
     <div class="ligne ligne-titres" aria-hidden="true">
-      <span>Cabinet · signaux</span><span>Décideur</span><span>Téléphone · e-mail</span><span>Priorité</span><span>Suivi</span>
+      <span>Cabinet · signaux</span><span>Décideur</span><span>Téléphone · e-mail</span><span>Contexte</span><span>Suivi</span>
     </div>
 
     <template x-for="c in visibles" :key="c.id">
@@ -47,6 +47,7 @@
         <div class="col-cabinet">
           <a :href="'/cabinet/' + c.id" style="text-decoration: none;" @click.stop><strong x-text="c.nom"></strong></a>
           <small x-text="c.metier + ' · ' + c.ville + ' · ' + c.distance_km + ' km'"></small>
+          <small class="type-cible" x-text="c.type"></small>
           <small class="signaux-ligne" x-text="c.signaux.join(' · ')"></small>
         </div>
         <div class="col-decideur">
@@ -61,7 +62,7 @@
           </span>
           <span class="email" x-show="!c.email">non trouvé</span>
         </div>
-        <div class="col-priorite"><span :class="'prio-' + c.priorite" x-text="c.priorite"></span></div>
+        <div class="col-contexte"><small x-text="c.contexte_court"></small></div>
         <div class="col-suivi" @click.stop>
           <select class="selecteur" x-model="c.suivi" aria-label="Suivi"
                   :class="{ rdv: c.suivi === 'RDV pris', non: c.suivi === 'Pas intéressé' }">
@@ -74,7 +75,7 @@
       </div>
     </template>
 
-    <p class="vide" x-show="visibles.length === 0" x-cloak>Aucun cabinet ne correspond.</p>
+    <p class="vide" x-show="visibles.length === 0" x-cloak>Aucun prospect ne correspond.</p>
   </div>
 
   <p class="aide" style="margin-top: 14px;">Cliquez sur un cabinet pour voir sa fiche. Toutes les données de cette maquette sont fictives.</p>
@@ -86,7 +87,7 @@
     return (texte || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").toLowerCase();
   }
 
-  function tableauPrescripteurs() {
+  function tableauProspects() {
     const cabinets = window.CABINETS;
     const metiers = [...new Set(cabinets.map(c => c.metier))];
     return {
@@ -96,7 +97,8 @@
       filtres: [
         { id: "tous", libelle: "Tous · " + cabinets.length },
         ...metiers.map(m => ({ id: "metier:" + m, libelle: m + " · " + cabinets.filter(c => c.metier === m).length })),
-        { id: "haute", libelle: "Priorité haute" },
+        ...[["Prescripteur", "Prescripteurs"], ["Client direct", "Clients directs"]].map(([t, pluriel]) =>
+            ({ id: "type:" + t, libelle: pluriel + " · " + cabinets.filter(c => c.type === t).length })),
         { id: "verifie", libelle: "E-mail vérifié" },
       ],
       compter(statut) { return this.cabinets.filter(c => c.suivi === statut).length; },
@@ -104,7 +106,7 @@
         const cherche = simplifier(this.texte.trim());
         return this.cabinets.filter(c => {
           if (this.filtre.startsWith("metier:") && c.metier !== this.filtre.slice(7)) return false;
-          if (this.filtre === "haute" && c.priorite !== "Haute") return false;
+          if (this.filtre.startsWith("type:") && c.type !== this.filtre.slice(5)) return false;
           if (this.filtre === "verifie" && c.email_fiabilite !== "verifie") return false;
           if (!cherche) return true;
           return simplifier([c.nom, c.ville, c.metier, c.decideur, c.signaux.join(" ")].join(" ")).includes(cherche);

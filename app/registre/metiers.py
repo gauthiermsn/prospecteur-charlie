@@ -1,9 +1,15 @@
-"""Métiers prescripteurs, codes NAF et classement des cabinets juridiques.
+"""Métiers ciblés (prescripteurs et clients directs), codes NAF, classement des cabinets juridiques.
 
 Sources vérifiées le 8 décembre 2026 :
 - Codes NAF 2025 : table de correspondance NAF rév. 2 → NAF 2025 de l'INSEE
   (insee.fr/fr/information/8181066, édition d'octobre 2026). 69.10Z → 69.10Y,
   69.20Z → 69.20Y, 68.31Z → 68.31Y (en partie 68.32H, non retenu), 66.19B → 66.19H.
+- Clients directs (vérifiés le 8 décembre 2026 auprès de l'API, une requête par
+  code) : 86.21Z, 86.22A/B/C, 86.23Z, 47.73Z, 71.12B acceptés. Leurs équivalents
+  NAF 2025, lus dans le champ activite_principale_naf25 de l'API : 86.21Y,
+  86.22Y, 86.23Y, 47.73Y, 71.12Y (encore refusés en recherche, comme les autres).
+  Attention : 71.12Y regroupera aussi les géomètres (71.12A) quand l'API passera
+  au NAF 2025.
 - Natures juridiques : liste des catégories juridiques de l'INSEE
   (insee.fr/fr/information/2028129, cj_septembre_2022).
 - Conventions collectives (IDCC) : code.travail.gouv.fr (ministère du Travail)
@@ -29,6 +35,26 @@ FAMILLES = {
     "comptable": Famille("comptable", "Activités comptables", ("69.20Z", "69.20Y")),
     "immobilier": Famille("immobilier", "Agences immobilières", ("68.31Z", "68.31Y")),
     "credit": Famille("credit", "Intermédiaires en crédit", ("66.19B", "66.19H")),
+    "medecins": Famille("medecins", "Médecins",
+                        ("86.21Z", "86.22A", "86.22B", "86.22C", "86.21Y", "86.22Y")),
+    "dentaire": Famille("dentaire", "Dentistes", ("86.23Z", "86.23Y")),
+    "pharmacie": Famille("pharmacie", "Pharmacies", ("47.73Z", "47.73Y")),
+    "ingenierie": Famille("ingenierie", "Ingénierie, études techniques", ("71.12B", "71.12Y")),
+}
+
+# Ce que fait l'entreprise, d'après son code NAF (nomenclature INSEE)
+LIBELLES_NAF = {
+    "69.10Z": "activités juridiques", "69.10Y": "activités juridiques",
+    "69.20Z": "activités comptables", "69.20Y": "activités comptables",
+    "68.31Z": "agence immobilière", "68.31Y": "agence immobilière",
+    "66.19B": "intermédiaire en crédit et services financiers",
+    "66.19H": "intermédiaire en crédit et services financiers",
+    "86.21Z": "médecine générale", "86.21Y": "médecine générale",
+    "86.22A": "radiodiagnostic et radiothérapie", "86.22B": "chirurgie",
+    "86.22C": "médecine spécialisée", "86.22Y": "médecine spécialisée",
+    "86.23Z": "chirurgie dentaire", "86.23Y": "chirurgie dentaire",
+    "47.73Z": "pharmacie d'officine", "47.73Y": "pharmacie d'officine",
+    "71.12B": "ingénierie, études techniques", "71.12Y": "ingénierie, études techniques",
 }
 
 # Métier choisi par le CGP → famille de codes et catégorie gardée
@@ -38,13 +64,30 @@ METIERS = {
     "experts-comptables": ("comptable", "expert-comptable"),
     "agents-immobiliers": ("immobilier", "agent immobilier"),
     "courtiers": ("credit", "courtier"),
+    "medecins": ("medecins", "médecin"),
+    "dentistes": ("dentaire", "dentiste"),
+    "pharmacies": ("pharmacie", "pharmacie"),
+    "ingenierie": ("ingenierie", "ingénierie"),
 }
+
+# Deux sortes de cibles : ceux qui recommandent le CGP, et ceux qui peuvent devenir ses clients.
+# Toujours des professionnels, jamais des particuliers.
+PRESCRIPTEUR, CLIENT_DIRECT = "prescripteur", "client direct"
+CLIENTS_DIRECTS = frozenset({"médecin", "dentiste", "pharmacie", "ingénierie"})
+
+
+def type_cible(categorie: str) -> str:
+    return CLIENT_DIRECT if categorie in CLIENTS_DIRECTS else PRESCRIPTEUR
 
 # Catégorie des cabinets d'une famille qui n'a pas besoin d'être triée
 CATEGORIE_DIRECTE = {
     "comptable": "expert-comptable",
     "immobilier": "agent immobilier",
     "credit": "courtier",
+    "medecins": "médecin",
+    "dentaire": "dentiste",
+    "pharmacie": "pharmacie",
+    "ingenierie": "ingénierie",
 }
 
 NOTAIRE, AVOCAT, AUTRE, INCONNU = "notaire", "avocat", "autre juridique", "inconnu"
@@ -98,6 +141,15 @@ TAILLES = {
     "11": "10 à 49", "12": "10 à 49",
 }
 ORDRE_TAILLES = ["0 salarié", "1 à 9", "10 à 49", "50 et plus", "inconnue"]
+
+# Libellés exacts des tranches INSEE (pour la fiche de contexte). NN = non publiée.
+TRANCHES = {
+    "00": "0 salarié", "01": "1 ou 2 salariés", "02": "3 à 5 salariés", "03": "6 à 9 salariés",
+    "11": "10 à 19 salariés", "12": "20 à 49 salariés", "21": "50 à 99 salariés",
+    "22": "100 à 199 salariés", "31": "200 à 249 salariés", "32": "250 à 499 salariés",
+    "41": "500 à 999 salariés", "42": "1 000 à 1 999 salariés", "51": "2 000 à 4 999 salariés",
+    "52": "5 000 à 9 999 salariés", "53": "10 000 salariés et plus",
+}
 
 
 def taille(code: str | None) -> str:

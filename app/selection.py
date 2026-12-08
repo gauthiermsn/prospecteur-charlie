@@ -1,26 +1,32 @@
 """Sélection des cabinets à approfondir (sites, lecture) après une recherche.
 
-Décisions du 8 décembre 2026 (voir CLAUDE.md) :
+Décisions (voir CLAUDE.md) :
 - seulement les métiers cochés par le CGP ;
-- pas les entrepreneurs individuels sans salarié ;
-- pas les cabinets qui refusent la prospection (option prévue pour l'étape 7) ;
-- pas les 69.10 « inconnu » ni « autre juridique » ;
-- puis les 150 plus pertinents, avec un score simple et expliqué.
+- écartés, mais comptés avec la raison : associations et fondations (nature 9xxx),
+  grandes entreprises (GE), entrepreneurs individuels sans salarié (pour les
+  prescripteurs seulement : un médecin seul reste un client direct possible),
+  refus de prospection (option « afficher quand même » prévue à l'étape 7),
+  activités juridiques non identifiées (« inconnu ») ;
+- pas de score : tri par tranches de 1 km, puis le plus ancien d'abord ;
+- lots de 150 ; redemander = « 150 de plus ».
 """
 
 import sqlite3
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, field
 from datetime import datetime
 
+from app.contexte import annee_creation, date_creation_publiee
 from app.registre import metiers as M
 
 TAILLE_LOT = 150
 SANS_SALARIE = ("NN", "00", "")
 
-# Points de taille selon la tranche d'effectif INSEE (40 au plus)
-POINTS_TAILLE = {"01": 10, "02": 16, "03": 22, "11": 28, "12": 34}
-POINTS_DISTANCE = 40
-POINTS_DIRIGEANT = 20
+ECART_ASSOCIATION = "association ou fondation"
+ECART_GRANDE = "grande entreprise"
+ECART_EI = "entrepreneur individuel sans salarié"
+ECART_REFUS = "refus de prospection"
+ECART_INCONNU = "activité juridique non identifiée"
 
 
 @dataclass
@@ -28,57 +34,74 @@ class Choix:
     siren: str
     nom: str
     categorie: str
-    score: int
-    explication: str
     distance_km: float
+    date_creation: str | None
+    raison: str
 
 
-def _points_taille(tranche: str | None) -> tuple[int, str]:
-    if not tranche or tranche in SANS_SALARIE:
-        return 0, "pas de salarié connu"
-    points = POINTS_TAILLE.get(tranche, 40 if tranche.isdigit() and int(tranche) >= 21 else 0)
-    return points, f"{M.taille(tranche)} salariés"
+@dataclass
+class Tri:
+    choix: list[Choix] = field(default_factory=list)
+    ecartes: Counter = field(default_factory=Counter)   # raison → nombre
 
 
-def noter(tranche: str | None, distance: float, rayon: float, dirigeant_nomme: bool) -> tuple[int, str]:
-    """Score sur 100 et son explication : taille (40), proximité (40), dirigeant nommé (20)."""
-    p_taille, texte_taille = _points_taille(tranche)
-    p_distance = round(POINTS_DISTANCE * max(0.0, 1 - distance / rayon)) if rayon else 0
-    p_dirigeant = POINTS_DIRIGEANT if dirigeant_nomme else 0
-    morceaux = [
-        f"{texte_taille} (+{p_taille})",
-        f"{distance:.1f} km (+{p_distance})".replace(".", ","),
-        f"dirigeant nommé (+{p_dirigeant})" if dirigeant_nomme else "pas de dirigeant nommé (+0)",
-    ]
-    return p_taille + p_distance + p_dirigeant, " · ".join(morceaux)
+def raison_du_rang(distance_km: float, date_creation: str | None) -> str:
+    annee = annee_creation(date_creation)
+    creation = f"créé en {annee}" if annee else "date de création non publiée"
+    return f"{distance_km:.1f} km".replace(".", ",") + f" · {creation}"
 
 
-def candidats(connexion: sqlite3.Connection, recherche_id: int, metiers: list[str],
-              afficher_refus: bool = False) -> list[Choix]:
-    """Tous les cabinets éligibles de la recherche, du plus au moins pertinent."""
-    categories = sorted({M.METIERS[m][1] for m in metiers})
-    rayon = connexion.execute("SELECT rayon_km FROM recherches WHERE id = ?",
-                              (recherche_id,)).fetchone()["rayon_km"]
+def cle_de_tri(distance_km: float, date_creation: str | None, siren: str):
+    """Tranche de 1 km, puis le plus ancien d'abord (date absente : en fin de tranche)."""
+    date = date_creation_publiee(date_creation)
+    return (int(distance_km), date is None, date or "", distance_km, siren)
+
+
+def _motif_d_ecart(ligne) -> str | None:
+    if ligne["categorie"] == M.INCONNU:
+        return ECART_INCONNU
+    if (ligne["nature_juridique"] or "").startswith("9"):
+        return ECART_ASSOCIATION
+    if ligne["categorie_entreprise"] == "GE":
+        return ECART_GRANDE
+    if (M.type_cible(ligne["categorie"]) == M.PRESCRIPTEUR and ligne["nature_juridique"] == "1000"
+            and (ligne["tranche_effectif"] or "") in SANS_SALARIE):
+        return ECART_EI
+    return None
+
+
+def trier(connexion: sqlite3.Connection, recherche_id: int, metiers: list[str],
+          afficher_refus: bool = False) -> Tri:
+    """Les cabinets éligibles de la recherche, dans l'ordre, et le compte des écartés."""
+    categories = {M.METIERS[m][1] for m in metiers}
+    if any(M.METIERS[m][0] == "juridique" for m in metiers):
+        categories.add(M.INCONNU)  # pour les compter comme écartés
+    categories = sorted(categories)
     lignes = connexion.execute(
         f"""SELECT c.siren, c.nom, c.categorie, c.nature_juridique, c.tranche_effectif,
-                   c.opposition_prospection, rc.distance_km,
-                   EXISTS (SELECT 1 FROM dirigeants d WHERE d.siren = c.siren
-                           AND d.type = 'personne' AND d.protege = 0 AND d.nom IS NOT NULL) AS nomme
+                   c.categorie_entreprise, c.opposition_prospection, c.date_creation, rc.distance_km
             FROM recherche_cabinets rc JOIN cabinets c ON c.siren = rc.siren
             WHERE rc.recherche_id = ? AND c.categorie IN ({','.join('?' * len(categories))})""",
         (recherche_id, *categories),
     ).fetchall()
 
-    choix = []
+    tri = Tri()
     for l in lignes:
-        if l["nature_juridique"] == "1000" and (l["tranche_effectif"] or "") in SANS_SALARIE:
-            continue  # entrepreneur individuel sans salarié
-        if l["opposition_prospection"] == 1 and not afficher_refus:
-            continue  # refus de prospection : caché par défaut
-        score, explication = noter(l["tranche_effectif"], l["distance_km"], rayon, bool(l["nomme"]))
-        choix.append(Choix(l["siren"], l["nom"], l["categorie"], score, explication, l["distance_km"]))
-    choix.sort(key=lambda c: (-c.score, c.distance_km, c.siren))
-    return choix
+        motif = _motif_d_ecart(l)
+        if motif is None and l["opposition_prospection"] == 1 and not afficher_refus:
+            motif = ECART_REFUS
+        if motif:
+            tri.ecartes[motif] += 1
+            continue
+        tri.choix.append(Choix(l["siren"], l["nom"], l["categorie"], l["distance_km"],
+                               l["date_creation"], raison_du_rang(l["distance_km"], l["date_creation"])))
+    tri.choix.sort(key=lambda c: cle_de_tri(c.distance_km, c.date_creation, c.siren))
+    return tri
+
+
+def candidats(connexion: sqlite3.Connection, recherche_id: int, metiers: list[str],
+              afficher_refus: bool = False) -> list[Choix]:
+    return trier(connexion, recherche_id, metiers, afficher_refus).choix
 
 
 def selectionner(connexion: sqlite3.Connection, recherche_id: int, metiers: list[str],
@@ -95,7 +118,7 @@ def selectionner(connexion: sqlite3.Connection, recherche_id: int, metiers: list
     maintenant = datetime.now().isoformat(timespec="seconds")
     for c in lot:
         rang += 1
-        connexion.execute("INSERT INTO selections VALUES (?, ?, ?, ?, ?, ?)",
-                          (recherche_id, c.siren, rang, c.score, c.explication, maintenant))
+        connexion.execute("INSERT INTO selections VALUES (?, ?, ?, ?, ?)",
+                          (recherche_id, c.siren, rang, c.raison, maintenant))
     connexion.commit()
     return lot
