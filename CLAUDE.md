@@ -199,3 +199,10 @@ Lot A (OpenStreetMap pour tous les métiers, LinkedIn, domaine deviné) fait :
 - app/reglages.py : clés dans le coffre Windows (jamais réaffichées), ville et site du cabinet, dossier de données (config dans %APPDATA%\ProspecteurCharlie\config.json ; PROSPECTEUR_CONFIG pour les tests ; .exe : %LOCALAPPDATA%\ProspecteurCharlie par défaut), sauvegarde datée, contacts sans suite depuis 6 mois (pas de RDV, rien de changé ni de note depuis 6 mois) supprimés avec confirmation.
 - Alpine.js 3.14.9 et polices copiés dans app/static (plus de CDN) ; licences dans NOTICE. Dépendance ajoutée : openpyxl.
 - tests/test_suivi_export_reglages.py.
+
+Étape 9 (partielle) : construction du .exe faite, PAS de mise en ligne :
+- lancer.py + `--auto-test` (app/__main__.py : base temporaire, 5 adresses vérifiées, arrêt).
+- outils/construire_exe.py (PyInstaller 6.16.0, --onedir, console) et requirements-construction.txt. Résultat : dist/Prospecteur Charlie/Prospecteur Charlie.exe (ignoré par git). Construit et auto-testé ici le 9/12/2026.
+- .github/workflows/construire.yml : tests, construction, auto-test, artifact « Prospecteur-Charlie-windows » (30 jours) dans l'onglet Actions. Python 3.13 (question 3.12 / 3.13 dans docs/QUESTIONS-DEMAIN.md).
+Reste pour l'étape 9 : texte de la licence OFL, signature du .exe, page de téléchargement Charlie Club (rien n'est publié sans accord).
+Prochaine étape : relecture du travail de nuit avec Gauthier (docs/RAPPORT-NUIT.md, docs/QUESTIONS-DEMAIN.md), puis un test réel sur demande.

@@ -29,7 +29,42 @@ def reserver_port(premier: int = PREMIER_PORT, essais: int = NOMBRE_ESSAIS):
     return None
 
 
-def main() -> None:
+def auto_test(prise: socket.socket, port: int) -> int:
+    """Vérifie que l'application démarre et répond, puis s'arrête (après la construction du .exe).
+
+    N'ouvre aucune fenêtre, n'appelle aucun service extérieur, utilise une base temporaire.
+    """
+    import tempfile
+    import time
+    import urllib.request
+
+    from app.main import app
+
+    dossier = tempfile.mkdtemp(prefix="prospecteur-auto-test-")
+    app.state.chemin_base = f"{dossier}/auto-test.sqlite"
+    serveur = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+    fil = threading.Thread(target=serveur.run, kwargs={"sockets": [prise]}, daemon=True)
+    fil.start()
+    erreurs = []
+    for chemin in ("/", "/prospects", "/reglages", "/static/style.css", "/static/js/alpine.min.js"):
+        for _ in range(50):
+            try:
+                with urllib.request.urlopen(f"http://{HOTE}:{port}{chemin}", timeout=2) as reponse:
+                    if reponse.status != 200:
+                        erreurs.append(f"{chemin} : {reponse.status}")
+                break
+            except OSError:
+                time.sleep(0.2)
+        else:
+            erreurs.append(f"{chemin} : ne répond pas")
+    serveur.should_exit = True
+    fil.join(10)
+    print("Auto-test : " + ("OK" if not erreurs else "ÉCHEC " + " ; ".join(erreurs)))
+    return 1 if erreurs else 0
+
+
+def main(argv: list[str] | None = None) -> None:
+    argv = sys.argv[1:] if argv is None else argv
     reservation = reserver_port()
     if reservation is None:
         dernier = PREMIER_PORT + NOMBRE_ESSAIS - 1
@@ -41,11 +76,16 @@ def main() -> None:
         sys.exit(1)
 
     prise, port = reservation
+    if "--auto-test" in argv:
+        sys.exit(auto_test(prise, port))
+
+    from app.main import app  # objet importé directement : marche aussi dans le .exe
+
     adresse = f"http://{HOTE}:{port}/"
-    print(f"Prospecteur Charlie : {adresse}  (Ctrl+C pour arrêter)")
+    print(f"Prospecteur Charlie : {adresse}  (fermez cette fenêtre ou Ctrl+C pour arrêter)")
     # Ouvre le navigateur une seconde après, le temps que le serveur démarre
     threading.Timer(1.0, webbrowser.open, args=[adresse]).start()
-    serveur = uvicorn.Server(uvicorn.Config("app.main:app", log_level="warning"))
+    serveur = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
     serveur.run(sockets=[prise])
 
 

@@ -1,0 +1,3 @@
+# Pour construire le .exe (pas nécessaire pour utiliser l'application)
+-r requirements.txt
+pyinstaller==6.16.0

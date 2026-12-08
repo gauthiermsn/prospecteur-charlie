@@ -77,3 +77,18 @@ ne te va pas.
     de distribuer le .exe.
 18. **Dossier de données du .exe** : %LOCALAPPDATA%\ProspecteurCharlie par défaut (le
     dossier du programme peut être en lecture seule). Changeable dans Réglages.
+
+## Étape 9 : .exe
+
+19. **Python 3.12 ou 3.13 ?** CLAUDE.md dit 3.12, mais l'environnement du projet (.venv)
+    est en 3.13 et tous les tests y passent ; le .exe a été construit et vérifié en 3.13.
+    J'ai mis 3.13 dans GitHub Actions pour construire avec la même version que celle
+    testée. Autre option : tout passer en 3.12 (recréer .venv) et mettre à jour CLAUDE.md.
+20. **Fenêtre noire (console)** : le .exe ouvre une fenêtre qui affiche l'adresse ; la
+    fermer arrête l'application. Autre option : sans fenêtre, avec une icône près de
+    l'horloge (plus de travail).
+21. **Coffre Windows dans le .exe** : la lecture et l'écriture des clés passent les tests
+    (coffre simulé), mais je n'ai pas essayé d'écrire dans ton vrai coffre Windows depuis
+    le .exe. À essayer demain dans Réglages.
+22. **.exe non signé** : Windows (SmartScreen) affichera un avertissement au premier
+    lancement. Une signature de code coûte environ 100 à 300 € par an.
