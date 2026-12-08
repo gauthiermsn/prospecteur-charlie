@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titre_onglet %}Recherche en cours{% endblock %}
+
+{% block contenu %}
+<header class="entete">
+  <div>
+    <p class="surtitre">Recherche en cours</p>
+    <h1 class="titre">On cherche, <em>vous pouvez continuer.</em></h1>
+    <p class="sous-titre">Notaires, experts-comptables, avocats d'affaires · Lille · 30 km</p>
+  </div>
+</header>
+
+<section class="panneau avancement">
+  <h2 class="panneau-titre">Avancement <small>environ 2 minutes restantes</small></h2>
+  <div class="barre" role="progressbar" aria-valuenow="58" aria-valuemin="0" aria-valuemax="100"><div style="width: 58%"></div></div>
+
+  <div class="etape faite">
+    <span class="rond">✓</span>
+    <div><strong>Lister les cabinets</strong><small>Registre officiel de l'État</small></div>
+    <span class="compte">64 cabinets</span>
+  </div>
+  <div class="etape faite">
+    <span class="rond">✓</span>
+    <div><strong>Trouver les sites</strong><small>Carte libre, puis moteur de recherche</small></div>
+    <span class="compte">51 sur 64</span>
+  </div>
+  <div class="etape en-cours">
+    <span class="rond"></span>
+    <div><strong>Lire les sites</strong><small>En cours : etude-exemple.test · page « Notre équipe »</small></div>
+    <span class="compte">29 sur 51</span>
+  </div>
+  <div class="etape a-venir">
+    <span class="rond"></span>
+    <div><strong>Vérifier les e-mails</strong><small>Option activée dans vos réglages</small></div>
+    <span class="compte">à venir</span>
+  </div>
+  <div class="etape a-venir">
+    <span class="rond"></span>
+    <div><strong>Classer par priorité</strong><small>Selon vos spécialités</small></div>
+    <span class="compte">à venir</span>
+  </div>
+
+  <div class="boutons" style="margin-top: 16px;">
+    <a class="bouton bouton-plein" href="/prescripteurs">Voir les premiers résultats</a>
+    <button class="bouton" type="button" @click="bientot('Arrêter la recherche : disponible à l\'étape 7.')">Arrêter</button>
+  </div>
+</section>
+
+<p class="note-bas">Les sites sont lus lentement (1 à 2 secondes par page, 6 pages au plus par cabinet) pour ne pas gêner les cabinets. Les sites qui refusent les robots sont laissés de côté.</p>
+{% endblock %}

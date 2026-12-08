@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titre_onglet %}Réglages{% endblock %}
+
+{% block contenu %}
+<header class="entete">
+  <div>
+    <p class="surtitre">Une seule fois</p>
+    <h1 class="titre">Réglages, <em>rien d'obligatoire.</em></h1>
+    <p class="sous-titre">L'outil marche sans rien régler. Ces options améliorent les résultats.</p>
+  </div>
+</header>
+
+<div class="grille-2">
+  <section class="panneau">
+    <h2 class="panneau-titre">Vérification des e-mails</h2>
+    <p class="texte-panneau">Sans clé, les adresses devinées restent marquées « deviné ». Avec une clé Reoon (600 vérifications gratuites par mois), elles deviennent « vérifié » ou « invalide ».</p>
+    <label class="etiquette-champ" for="cle-reoon">Clé Reoon</label>
+    {# Valeur fictive pour montrer l'état « clé enregistrée » de la maquette #}
+    <input class="champ" id="cle-reoon" type="password" value="exemple-fictif" autocomplete="off">
+    <p class="etat-ok">● Clé valide · gardée dans le coffre Windows · 412 vérifications restantes ce mois-ci</p>
+  </section>
+
+  <section class="panneau">
+    <h2 class="panneau-titre">Recherche des sites web</h2>
+    <p class="texte-panneau">Le registre officiel ne donne pas les sites. L'outil les cherche d'abord gratuitement sur la carte libre. Une clé Serper (2 500 recherches offertes) en trouve beaucoup plus.</p>
+    <label class="etiquette-champ" for="cle-serper">Clé Serper (option)</label>
+    <input class="champ" id="cle-serper" type="password" placeholder="Collez votre clé" autocomplete="off">
+    <p class="aide">Sans clé : environ 1 site sur 2 trouvé (à mesurer).</p>
+  </section>
+
+  <section class="panneau">
+    <h2 class="panneau-titre">Votre cabinet</h2>
+    <div class="champs-2">
+      <div>
+        <label class="etiquette-champ" for="ville-cabinet">Ville du cabinet</label>
+        <input class="champ" id="ville-cabinet" type="text" value="Lille">
+      </div>
+      <div>
+        <label class="etiquette-champ" for="site-cabinet">Site</label>
+        <input class="champ" id="site-cabinet" type="text" value="thomas-patrimoine.test">
+      </div>
+    </div>
+    <p class="aide">Sert à proposer vos spécialités et la ville par défaut.</p>
+  </section>
+
+  <section class="panneau">
+    <h2 class="panneau-titre">Vos données</h2>
+    <p class="texte-panneau">Tout est enregistré sur cet ordinateur, dans un seul fichier. Rien n'est envoyé à Charlie Club ni à une IA.</p>
+    <div class="boutons">
+      <button class="bouton" type="button" @click="bientot()">Ouvrir le dossier</button>
+      <button class="bouton" type="button" @click="bientot()">Sauvegarder</button>
+      <button class="bouton bouton-ambre" type="button" @click="bientot()">Supprimer les contacts sans suite depuis 6 mois</button>
+    </div>
+  </section>
+</div>
+{% endblock %}

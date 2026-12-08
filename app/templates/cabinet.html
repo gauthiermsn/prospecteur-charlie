@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block titre_onglet %}{{ cabinet.nom }}{% endblock %}
+
+{% block contenu %}
+<script>
+  window.CABINET = {{ {"suivi": cabinet.suivi, "date_rdv": cabinet.date_rdv, "notes": cabinet.notes} | tojson }};
+</script>
+
+<div x-data="ficheCabinet()">
+  <a class="retour" href="/prescripteurs">← Mes prescripteurs</a>
+
+  <header class="entete fiche-entete">
+    <div>
+      <p class="surtitre">{{ cabinet.metier }} · {{ cabinet.ville }} · {{ cabinet.distance_km }} km</p>
+      <h1 class="titre">{{ cabinet.nom }}</h1>
+      <div class="pastilles">
+        {% for e in cabinet.etiquettes %}<span class="signal">{{ e }}</span>{% endfor %}
+        {% if cabinet.etiquette_neutre %}<span class="signal signal-neutre">{{ cabinet.etiquette_neutre }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="priorite-fiche">
+      <small>Priorité</small>
+      <strong class="prio-{{ cabinet.priorite }}">{{ cabinet.priorite }} · {{ cabinet.score }} / 100</strong>
+    </div>
+  </header>
+
+  <div class="grille-2">
+    <div class="pile">
+      <section class="panneau">
+        <h2 class="panneau-titre">Situation</h2>
+        <p class="situation">{{ cabinet.situation }}</p>
+        <p class="pourquoi">Pourquoi cette priorité : {{ cabinet.pourquoi }}</p>
+      </section>
+
+      <section class="panneau">
+        <h2 class="panneau-titre">Les personnes</h2>
+        {% for p in cabinet.personnes %}
+        <div class="personne">
+          <div><strong>{{ p.nom }}</strong><small>{{ p.titre }}</small></div>
+          <div>
+            {% if p.email %}
+              <span class="email">{{ p.email }}</span>
+              {% set f = FIABILITES[p.fiabilite] %}
+              <small class="fiab-{{ f[1] }}">● {{ f[0] }}</small>
+            {% else %}
+              <small>e-mail non trouvé</small>
+            {% endif %}
+          </div>
+          <span class="tel">{{ p.telephone or "—" }}</span>
+        </div>
+        {% endfor %}
+      </section>
+
+      <section class="panneau sources">
+        <h2 class="panneau-titre">Sources</h2>
+        {% for s in cabinet.sources %}
+        <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.texte }}</a>
+        {% endfor %}
+        <p>Lu le {{ cabinet.lu_le }}. Adresse {{ cabinet.adresse }}.</p>
+      </section>
+    </div>
+
+    <div class="pile">
+      <section class="panneau">
+        <h2 class="panneau-titre">Votre suivi</h2>
+        <div class="choix-suivi">
+          {% for s in STATUTS %}
+          <button type="button" class="bouton" :class="{ choisi: suivi === {{ s | tojson | forceescape }} }"
+                  :aria-pressed="suivi === {{ s | tojson | forceescape }}"
+                  @click="suivi = {{ s | tojson | forceescape }}">{{ s }}</button>
+          {% endfor %}
+        </div>
+        <div x-show="suivi === 'RDV pris'">
+          <label class="etiquette-champ" for="date-rdv">Date du rendez-vous</label>
+          <input class="champ" id="date-rdv" type="text" x-model="dateRdv" placeholder="Ex. : 15 décembre 2026, 9 h 30">
+        </div>
+      </section>
+
+      <section class="panneau">
+        <h2 class="panneau-titre">Notes</h2>
+        <template x-for="(n, i) in notes" :key="i">
+          <div class="note"><small x-text="n.date"></small><p x-text="n.texte"></p></div>
+        </template>
+        <textarea class="champ" x-model="nouvelleNote" placeholder="Ajouter une note…" aria-label="Nouvelle note"></textarea>
+        <button class="bouton bouton-plein" type="button" style="margin-top: 10px;" @click="ajouterNote()">Ajouter</button>
+      </section>
+
+      <p class="panneau rappel">
+        Au premier contact, indiquez d'où vient l'adresse (site du cabinet) et proposez de ne plus être recontacté.
+        <button type="button" class="lien-ambre" @click="bientot('La suppression arrive à l\'étape 8.')">Supprimer ce cabinet de ma liste</button>
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+  function ficheCabinet() {
+    const c = window.CABINET;
+    return {
+      suivi: c.suivi,
+      dateRdv: c.date_rdv,
+      notes: [...c.notes],
+      nouvelleNote: "",
+      ajouterNote() {
+        const texte = this.nouvelleNote.trim();
+        if (!texte) return;
+        const date = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+        this.notes.push({ date: date + " · note", texte: texte });
+        this.nouvelleNote = "";
+      },
+    };
+  }
+</script>
+{% endblock %}

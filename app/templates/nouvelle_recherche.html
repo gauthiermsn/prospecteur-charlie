@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block titre_onglet %}Nouvelle recherche{% endblock %}
+
+{% block contenu %}
+<div x-data="nouvelleRecherche()">
+  <header class="entete">
+    <div>
+      <p class="surtitre">Nouvelle recherche</p>
+      <h1 class="titre">Vos prescripteurs, <em>autour de chez vous.</em></h1>
+      <p class="sous-titre">Trois choix, puis l'outil cherche, lit les sites et classe les cabinets.</p>
+    </div>
+  </header>
+
+  <div class="grille-3 recherche">
+    <!-- 1 · Votre cabinet -->
+    <section class="panneau">
+      <h2 class="panneau-titre">1 · Votre cabinet <small>facultatif</small></h2>
+      <div class="bloc">
+        <label class="etiquette-champ" for="site">Votre site</label>
+        <div class="ligne-champ">
+          <input class="champ" id="site" type="text" value="thomas-patrimoine.test">
+          <button class="bouton bouton-plein" type="button" @click="bientot('La lecture de votre site arrive à l\'étape 6.')">Lire</button>
+        </div>
+      </div>
+      <p class="etiquette-champ">Vos spécialités · repérées sur votre site</p>
+      <div class="pastilles">
+        <template x-for="s in specialites" :key="s.nom">
+          <button type="button" class="pastille" :class="{ cochee: s.cochee }"
+                  :aria-pressed="s.cochee" @click="s.cochee = !s.cochee"
+                  x-text="(s.cochee ? '✓ ' : '+ ') + s.nom"></button>
+        </template>
+      </div>
+      <p class="aide pousse-bas">Pas de site ? Cochez vos spécialités à la main.</p>
+    </section>
+
+    <!-- 2 · Vos cibles -->
+    <section class="panneau">
+      <h2 class="panneau-titre">2 · Vos cibles <small>selon vos spécialités</small></h2>
+      <div class="cibles">
+        <template x-for="c in cibles" :key="c.nom">
+          <button type="button" class="cible" :class="{ cochee: c.cochee }"
+                  :aria-pressed="c.cochee" @click="c.cochee = !c.cochee">
+            <span x-text="(c.cochee ? '✓ ' : '') + c.nom"></span>
+            <small x-text="c.cochee ? (c.raison || 'ajouté') : 'ajouter'"></small>
+          </button>
+        </template>
+
+        <button type="button" class="cible cible-ajout" x-show="!ajoutOuvert" @click="ouvrirAjout()">+ Autre métier</button>
+        <form class="ligne-champ" x-show="ajoutOuvert" x-cloak @submit.prevent="ajouterMetier()">
+          <input class="champ" x-ref="autreMetier" x-model="autreMetier" placeholder="Ex. : gestionnaires de paie" aria-label="Autre métier">
+          <button class="bouton bouton-plein" type="submit">Ajouter</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 3 · La zone -->
+    <section class="panneau">
+      <h2 class="panneau-titre">3 · La zone</h2>
+      <div class="bloc">
+        <label class="etiquette-champ" for="ville">Ville cible</label>
+        <input class="champ" id="ville" type="text" value="Lille (59000)">
+      </div>
+      <p class="etiquette-champ">Rayon</p>
+      <div class="rayons" role="group" aria-label="Rayon">
+        <template x-for="r in [10, 20, 30, 50]" :key="r">
+          <button type="button" :class="{ choisi: rayon === r }" :aria-pressed="rayon === r"
+                  @click="rayon = r" x-text="r + ' km'"></button>
+        </template>
+      </div>
+      <div class="estimation">
+        <strong x-text="'≈ ' + estimation"></strong> cabinets dans la zone
+        <small x-text="'Estimation du registre officiel · environ ' + minutes + (minutes > 1 ? ' minutes' : ' minute')"></small>
+      </div>
+      <a class="bouton bouton-plein bouton-large pousse-bas" href="/recherche-en-cours"
+         :class="{ 'inactif': estimation === 0 }"
+         @click="if (estimation === 0) { $event.preventDefault(); bientot('Cochez au moins une cible.'); }">Chercher</a>
+    </section>
+  </div>
+
+  <section class="panneau" style="margin-top: 20px;">
+    <h2 class="panneau-titre">Ce que l'outil va faire</h2>
+    <div class="etapes-outil">
+      <div><h3>1 · Lister</h3><p>Les cabinets du registre officiel de l'État, dans votre zone.</p></div>
+      <div><h3>2 · Trouver le site</h3><p>Le site web de chaque cabinet.</p></div>
+      <div><h3>3 · Lire les sites</h3><p>Associés, téléphone, e-mail, spécialités, signaux.</p></div>
+      <div><h3>4 · Vérifier</h3><p>La fiabilité de chaque e-mail (option).</p></div>
+      <div><h3>5 · Classer</h3><p>Par priorité, selon vos spécialités.</p></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // Nombres fictifs : cabinets par métier dans un rayon de 30 km.
+  function nouvelleRecherche() {
+    return {
+      specialites: [
+        { nom: "Transmission", cochee: true },
+        { nom: "Chefs d'entreprise", cochee: true },
+        { nom: "Retraite", cochee: true },
+        { nom: "Immobilier", cochee: false },
+        { nom: "Professions libérales", cochee: false },
+        { nom: "Expatriés", cochee: false },
+      ],
+      cibles: [
+        { nom: "Notaires", raison: "transmission", cochee: true, nombre30: 22 },
+        { nom: "Experts-comptables", raison: "chefs d'entreprise", cochee: true, nombre30: 30 },
+        { nom: "Avocats d'affaires", raison: "transmission", cochee: true, nombre30: 12 },
+        { nom: "Agents immobiliers", raison: "", cochee: false, nombre30: 41 },
+        { nom: "Courtiers en crédit", raison: "", cochee: false, nombre30: 15 },
+      ],
+      rayon: 30,
+      ajoutOuvert: false,
+      autreMetier: "",
+      // Plus le rayon est grand, plus il y a de cabinets
+      get estimation() {
+        const facteur = { 10: 0.3, 20: 0.6, 30: 1, 50: 1.8 }[this.rayon];
+        const total = this.cibles.filter(c => c.cochee).reduce((n, c) => n + c.nombre30, 0);
+        return Math.round(total * facteur);
+      },
+      // Environ 16 cabinets par minute
+      get minutes() { return Math.max(1, Math.round(this.estimation / 16)); },
+      ouvrirAjout() {
+        this.ajoutOuvert = true;
+        this.$nextTick(() => this.$refs.autreMetier.focus());
+      },
+      ajouterMetier() {
+        const nom = this.autreMetier.trim();
+        if (nom && !this.cibles.some(c => c.nom.toLowerCase() === nom.toLowerCase())) {
+          this.cibles.push({ nom: nom, raison: "", cochee: true, nombre30: 10 });
+        }
+        this.autreMetier = "";
+        this.ajoutOuvert = false;
+      },
+    };
+  }
+</script>
+{% endblock %}

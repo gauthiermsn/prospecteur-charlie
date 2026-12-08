@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block titre_onglet %}Mes prescripteurs{% endblock %}
+
+{% block contenu %}
+{# Les données du tableau, données à Alpine (le suivi reste en mémoire pour l'étape 1) #}
+<script>
+  window.CABINETS = {{ cabinets | tojson }};
+  window.FIABILITES = {{ FIABILITES | tojson }};
+  window.STATUTS = {{ STATUTS | tojson }};
+</script>
+
+<div x-data="tableauPrescripteurs()">
+  <header class="entete">
+    <div>
+      <p class="surtitre">Mes prescripteurs</p>
+      <h1 class="titre">{{ cabinets | length }} cabinets, <em>autour de Lille.</em></h1>
+      <p class="sous-titre">Triés par priorité. Vous contactez, vous notez le suivi.</p>
+    </div>
+    <div class="boutons">
+      <a class="bouton" href="/">Nouvelle recherche</a>
+      <button class="bouton bouton-plein" type="button" @click="bientot('L\'export Excel arrive à l\'étape 8.')">Exporter en Excel</button>
+    </div>
+  </header>
+
+  <div class="compteurs">
+    <div class="panneau compteur"><span>À contacter</span><strong x-text="compter('À contacter')"></strong></div>
+    <div class="panneau compteur"><span>Contactés</span><strong x-text="compter('Contacté')"></strong></div>
+    <div class="panneau compteur vert"><span>RDV pris</span><strong x-text="compter('RDV pris')"></strong></div>
+    <div class="panneau compteur"><span>Pas intéressés</span><strong x-text="compter('Pas intéressé')"></strong></div>
+  </div>
+
+  <div class="filtres">
+    <input class="champ" type="search" x-model="texte" placeholder="Rechercher un cabinet, une ville…" aria-label="Rechercher">
+    <template x-for="f in filtres" :key="f.id">
+      <button type="button" class="filtre" :class="{ actif: filtre === f.id }" :aria-pressed="filtre === f.id"
+              @click="filtre = f.id" x-text="f.libelle"></button>
+    </template>
+  </div>
+
+  <div class="panneau tableau">
+    <div class="ligne ligne-titres" aria-hidden="true">
+      <span>Cabinet · signaux</span><span>Décideur</span><span>Téléphone · e-mail</span><span>Priorité</span><span>Suivi</span>
+    </div>
+
+    <template x-for="c in visibles" :key="c.id">
+      <div class="ligne ligne-cabinet" @click="location.href = '/cabinet/' + c.id">
+        <div class="col-cabinet">
+          <a :href="'/cabinet/' + c.id" style="text-decoration: none;" @click.stop><strong x-text="c.nom"></strong></a>
+          <small x-text="c.metier + ' · ' + c.ville + ' · ' + c.distance_km + ' km'"></small>
+          <small class="signaux-ligne" x-text="c.signaux.join(' · ')"></small>
+        </div>
+        <div class="col-decideur">
+          <strong x-text="c.decideur" style="font-weight: 500;"></strong>
+          <small x-text="c.decideur_titre"></small>
+        </div>
+        <div class="col-contact">
+          <span class="tel" x-text="c.telephone"></span>
+          <span class="email" x-show="c.email">
+            <span x-text="c.email"></span>
+            <span :class="'fiab-' + FIABILITES[c.email_fiabilite]?.[1]" x-text="'● ' + FIABILITES[c.email_fiabilite]?.[0]"></span>
+          </span>
+          <span class="email" x-show="!c.email">non trouvé</span>
+        </div>
+        <div class="col-priorite"><span :class="'prio-' + c.priorite" x-text="c.priorite"></span></div>
+        <div class="col-suivi" @click.stop>
+          <select class="selecteur" x-model="c.suivi" aria-label="Suivi"
+                  :class="{ rdv: c.suivi === 'RDV pris', non: c.suivi === 'Pas intéressé' }">
+            <template x-for="s in STATUTS" :key="s">
+              <option :value="s" :selected="c.suivi === s"
+                      x-text="s === 'RDV pris' && c.date_rdv_courte ? 'RDV le ' + c.date_rdv_courte : s"></option>
+            </template>
+          </select>
+        </div>
+      </div>
+    </template>
+
+    <p class="vide" x-show="visibles.length === 0" x-cloak>Aucun cabinet ne correspond.</p>
+  </div>
+
+  <p class="aide" style="margin-top: 14px;">Cliquez sur un cabinet pour voir sa fiche. Toutes les données de cette maquette sont fictives.</p>
+</div>
+
+<script>
+  // Enlève accents et majuscules pour que « barœul » trouve « Barœul » et « etude » trouve « Étude »
+  function simplifier(texte) {
+    return (texte || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").toLowerCase();
+  }
+
+  function tableauPrescripteurs() {
+    const cabinets = window.CABINETS;
+    const metiers = [...new Set(cabinets.map(c => c.metier))];
+    return {
+      cabinets: cabinets,
+      texte: "",
+      filtre: "tous",
+      filtres: [
+        { id: "tous", libelle: "Tous · " + cabinets.length },
+        ...metiers.map(m => ({ id: "metier:" + m, libelle: m + " · " + cabinets.filter(c => c.metier === m).length })),
+        { id: "haute", libelle: "Priorité haute" },
+        { id: "verifie", libelle: "E-mail vérifié" },
+      ],
+      compter(statut) { return this.cabinets.filter(c => c.suivi === statut).length; },
+      get visibles() {
+        const cherche = simplifier(this.texte.trim());
+        return this.cabinets.filter(c => {
+          if (this.filtre.startsWith("metier:") && c.metier !== this.filtre.slice(7)) return false;
+          if (this.filtre === "haute" && c.priorite !== "Haute") return false;
+          if (this.filtre === "verifie" && c.email_fiabilite !== "verifie") return false;
+          if (!cherche) return true;
+          return simplifier([c.nom, c.ville, c.metier, c.decideur, c.signaux.join(" ")].join(" ")).includes(cherche);
+        });
+      },
+    };
+  }
+</script>
+{% endblock %}

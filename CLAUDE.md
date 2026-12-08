@@ -75,4 +75,15 @@ Style Charlie Club : fond #07100c, panneaux #0d1c15, bordures #1f3b2d, texte #ee
 9. .exe, GitHub Actions, mise en ligne.
 
 ## Où on en est
-Dépôt créé et cloné (licence AGPL-3.0), maquette dans docs/maquette/maquette.pdf. Prochaine étape : l'étape 1.
+Dépôt créé et cloné (licence AGPL-3.0), maquette dans docs/maquette/maquette.pdf.
+Étape 1 (squelette) faite : `python -m app` lance le serveur sur 127.0.0.1:8770 et ouvre le navigateur.
+Si 8770 est pris, il essaie 8771 à 8779 et ouvre le navigateur sur le port utilisé ; si tout est pris, message clair en français. (8765 est réservé à l'Agent DER : les deux tournent en même temps.)
+- app/main.py : une adresse par écran (/, /recherche-en-cours, /prescripteurs, /cabinet/{id}, /reglages), 404 si cabinet inconnu.
+- app/donnees_fictives.py : les 5 cabinets de la maquette (domaines .test), à remplacer par SQLite à l'étape 2.
+- app/templates/ (Jinja2) + app/static/style.css : les 5 écrans, responsive sous 900 px (menu en haut, colonnes empilées, tableau en cartes).
+- Alpine.js : spécialités, cibles, rayon et estimation, filtres et recherche, suivi et compteurs, notes. Tout est en mémoire (perdu au rechargement).
+- Boutons pas encore branchés (Lire, Exporter, Arrêter, Sauvegarder, Supprimer…) : petit message « prochaine étape ».
+- Polices et Alpine.js chargés par CDN : à copier dans le projet avant la livraison.
+- tests/test_ecrans.py : chaque écran répond avec son titre, 404 si cabinet inconnu.
+- tests/test_lancement.py : choix du port (premier libre, suivant si pris, aucun libre).
+Prochaine étape : l'étape 2 (registre).
