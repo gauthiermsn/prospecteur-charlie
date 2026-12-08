@@ -192,3 +192,10 @@ Lot A (OpenStreetMap pour tous les métiers, LinkedIn, domaine deviné) fait :
 - Écrans : 1 (site du CGP, spécialités → cibles, estimation, option refus, Chercher), 2 (5 étapes en direct, premiers résultats, Arrêter), 3 (vraies données, suivi enregistré, « 150 de plus »), 4 (fiche complète, sources et dates, rappel RGPD, notes, suppression).
 - app/donnees_fictives.py n'est plus utilisé (gardé, voir docs/QUESTIONS-DEMAIN.md).
 - tests/test_ecrans.py (écrans, suivi, suppression, sécurité, recherche complète en arrière-plan, arrêt, « 150 de plus »), tests/conftest.py (coffre et configuration isolés dans chaque test).
+
+Étape 8 (suivi, notes, export, réglages) faite :
+- Suivi et notes en base (tables suivi, notes), jamais touchés par une relance ; RDV avec date et heure.
+- app/export.py : /export.xlsx, onglets Prospects, Contacts (source, page et date de chaque information), Lisez-moi ; formules neutralisées.
+- app/reglages.py : clés dans le coffre Windows (jamais réaffichées), ville et site du cabinet, dossier de données (config dans %APPDATA%\ProspecteurCharlie\config.json ; PROSPECTEUR_CONFIG pour les tests ; .exe : %LOCALAPPDATA%\ProspecteurCharlie par défaut), sauvegarde datée, contacts sans suite depuis 6 mois (pas de RDV, rien de changé ni de note depuis 6 mois) supprimés avec confirmation.
+- Alpine.js 3.14.9 et polices copiés dans app/static (plus de CDN) ; licences dans NOTICE. Dépendance ajoutée : openpyxl.
+- tests/test_suivi_export_reglages.py.

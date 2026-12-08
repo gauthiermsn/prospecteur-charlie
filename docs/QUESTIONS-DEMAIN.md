@@ -64,3 +64,16 @@ ne te va pas.
 15. **Le navigateur de contrôle n'était pas disponible cette nuit** : les écrans sont
     testés automatiquement (réponses, données, JavaScript valide) mais je n'ai pas pu
     les regarder. À vérifier à l'œil demain (voir docs/RAPPORT-NUIT.md).
+
+## Étape 8 : suivi, export, réglages
+
+16. **« Sans suite depuis 6 mois »** : j'ai compris « pas de RDV pris, et ni le suivi ni
+    une note n'ont changé depuis 6 mois (ou, jamais suivi, collecté il y a plus de
+    6 mois) ». Les « À contacter » jamais touchés sont donc aussi concernés (minimisation
+    RGPD). Autre option : seulement « Contacté » et « Pas intéressé ».
+17. **Polices et Alpine.js** : copiés depuis ton projet lettre-de-mission-der (mêmes
+    fichiers, rien modifié là-bas), car je ne devais rien télécharger cette nuit. Il
+    faudra ajouter le texte officiel de la licence OFL 1.1 (docs/licences/OFL.txt) avant
+    de distribuer le .exe.
+18. **Dossier de données du .exe** : %LOCALAPPDATA%\ProspecteurCharlie par défaut (le
+    dossier du programme peut être en lecture seule). Changeable dans Réglages.
