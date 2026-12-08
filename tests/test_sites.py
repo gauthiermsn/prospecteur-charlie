@@ -92,6 +92,16 @@ def base(tmp_path):
     ("https://etude-alpha-beta.notaires.fr/", False),           # vrai site d'une étude
     ("https://cnb.avocat.fr/annuaire", True),
     ("https://dupont.avocat.fr/", False),                       # vrai site d'un avocat
+    ("https://www.doctolib.fr/dentiste/lille/ines-exemple", True),     # santé
+    ("https://annuairesante.ameli.fr/professionnels-de-sante/x", True),
+    ("https://www.sante.fr/x", True),
+    ("https://www.ordre.medecin.fr/annuaire", True),
+    ("https://www.ordre-chirurgiens-dentistes.fr/annuaire", True),
+    ("https://www.ordre.pharmacien.fr/annuaire", True),
+    ("https://www.maiia.com/x", True),
+    ("https://www.pagesjaunes.fr/pros/dentiste", True),
+    ("https://www.syntec-ingenierie.fr/annuaire", True),
+    ("https://dr-exemple.medecin.test/", False),
     ("https://cabinet-exemple.test/", False),
     ("http://192.0.2.1/", True),
 ])

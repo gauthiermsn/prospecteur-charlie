@@ -82,6 +82,7 @@ class Fiche:
     lignes: list[tuple[str, str]] = field(default_factory=list)   # (libellé, valeur)
     source: str = ""
     lu_le: str = ""
+    sources_site: list[tuple[str, str]] = field(default_factory=list)   # (ce qui vient du site, page)
 
     def valeur(self, libelle: str) -> str:
         return dict(self.lignes)[libelle]
@@ -89,7 +90,7 @@ class Fiche:
 
 def fiche(connexion: sqlite3.Connection, siren: str, recherche_id: int | None = None,
           aujourdhui: date | None = None) -> Fiche:
-    """La fiche de contexte d'un cabinet, à partir de la base (registre)."""
+    """La fiche de contexte d'un cabinet : registre, puis ce que dit son site (étape 4)."""
     c = connexion.execute("SELECT * FROM cabinets WHERE siren = ?", (siren,)).fetchone()
     if c is None:
         raise KeyError(siren)
@@ -117,8 +118,22 @@ def fiche(connexion: sqlite3.Connection, siren: str, recherche_id: int | None = 
             return NON_PUBLIE
         return f"{montant(compte[colonne])} ({compte['annee']})"
 
+    lecture = connexion.execute("SELECT * FROM lectures WHERE siren = ?", (siren,)).fetchone()
+    specialites = connexion.execute(
+        "SELECT specialite, source_url FROM specialites WHERE siren = ? ORDER BY rowid", (siren,)).fetchall()
+    sources_site = []
+    presentation = equipe = NON_PUBLIE
+    if lecture and lecture["presentation"]:
+        presentation = f"« {lecture['presentation']} »"
+        sources_site.append(("Présentation", lecture["presentation_url"]))
+    if lecture and lecture["taille_equipe"] is not None:
+        equipe = f"{lecture['taille_equipe']} (« {lecture['equipe_texte']} »)"
+        sources_site.append(("Équipe", lecture["equipe_url"]))
+    if specialites:
+        sources_site += [(f"Spécialité : {s['specialite']}", s["source_url"]) for s in specialites]
+
     return Fiche(
-        siren=siren, nom=c["nom"], type_cible=M.type_cible(c["categorie"]),
+        siren=siren, nom=c["nom"], type_cible=M.type_cible(c["categorie"]), sources_site=sources_site,
         lignes=[
             ("Activité", activite),
             ("Où", lieu),
@@ -127,6 +142,9 @@ def fiche(connexion: sqlite3.Connection, siren: str, recherche_id: int | None = 
             ("Établissements", etablissements(c["nombre_etablissements"], c["nombre_etablissements_ouverts"])),
             ("Chiffre d'affaires", du_compte("chiffre_affaires")),
             ("Résultat net", du_compte("resultat_net")),
+            ("Présentation (site)", presentation),
+            ("Spécialités (site)", ", ".join(s["specialite"] for s in specialites) or NON_PUBLIE),
+            ("Équipe (site)", equipe),
         ],
         source=c["source"], lu_le=c["lu_le"],
     )

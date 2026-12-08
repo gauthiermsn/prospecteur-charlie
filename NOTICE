@@ -53,7 +53,7 @@ Repris et adapté (recherche, lecture de sites, personnes, e-mails) :
   - sellbird/collectors/people.py : repérage des décideurs.
   - sellbird/integrations/email_finder.py : recherche et vérification des e-mails.
   - Sécurité réseau, délais entre requêtes, respect de robots.txt.
-  - Note de pertinence (fit.py, scout.py), réécrite par règles, sans IA.
+  - (La note de pertinence de fit.py et scout.py n'est finalement pas reprise.)
 
 Retiré :
   - Écriture et envoi de mails, relances, gestion des réponses, chauffe de
@@ -64,7 +64,8 @@ Ajouté :
   - Registre officiel français (API Recherche d'entreprises,
     géocodage de l'IGN).
   - Spécialités du CGP, cibles proposées, signaux propres aux CGP.
-  - Résumé « Situation » et note de priorité sur 100, sans IA.
+  - Fiche de contexte par cabinet (registre + site), sans IA et sans note.
+  - Clients directs (médecins, dentistes, pharmacies, ingénierie) et leurs signaux.
   - Tableau de bord de suivi, notes, export Excel, interface Charlie Club.
 
 Chaque fichier repris de Sellbird indiquera en tête son origine et la date
@@ -99,3 +100,29 @@ Détail par fichier :
     de sellbird/collectors/discover.py (en-tête X-API-KEY, num ≤ 10).
     Modifié : clé lue dans le coffre Windows ou SERPER_API_KEY, compteur de
     recherches, choix du premier résultat qui n'est pas un annuaire.
+  - app/lecture/texte.py (8 décembre 2026) : fold_accents, nfc, _strip_code,
+    looks_like_challenge de sellbird/collectors/profile.py ; drop_quoted,
+    page_lines, _sentences de sellbird/collectors/people.py. Modifié :
+    témoignages et avis en français, abréviations françaises (Me, Dr, Mme),
+    titres de pages anti-robots en français.
+  - app/lecture/personnes.py (8 décembre 2026) : split_person_name,
+    people_from_lines, people_from_schema, people_from_prose, find_people,
+    menu_links de sellbird/collectors/people.py ; detect_people et
+    _reads_like_title de sellbird/collectors/profile.py. Modifié : civilités
+    françaises (Me, Maître, Dr, Docteur), noms de famille en majuscules,
+    titres des métiers visés (notaire associé, avocat collaborateur,
+    pharmacien titulaire…), « honoraire » = ancien, rang des décideurs
+    (2 au plus), confirmation par les dirigeants du registre, liens du menu
+    par familles (équipe, mentions légales, contact, recrutement).
+  - app/lecture/coordonnees.py (8 décembre 2026) : EMAIL_RE et emails_on_page
+    (adresses masquées : Cloudflare, data-user/data-domain, [at]/[dot]) de
+    sellbird/collectors/people.py ; PATTERN_BUILDERS, build_email,
+    infer_pattern_from_email, ROLE_LOCALS, pattern_from_local et
+    site_email_evidence de sellbird/integrations/email_finder.py. Modifié :
+    adresses générales françaises, aucun format par défaut (on ne devine que
+    si le format est visible sur le site), jamais sur une messagerie grand
+    public, téléphones français (fixe, mobile, numéro spécial, fax ignorés).
+  - app/lecture/analyse.py et app/lecture/lecture_sites.py (8 décembre 2026) :
+    écrits pour le Prospecteur (signaux CGP et clients directs, spécialités,
+    taille de l'équipe, présentation recopiée, SIREN sur le site), sur le
+    modèle de lecture polie de ProfileCollector (sellbird/collectors/profile.py).

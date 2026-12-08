@@ -34,6 +34,12 @@ oec-paris.fr
 seloger.com leboncoin.fr bienici.com logic-immo.com pap.fr meilleursagents.com
 avis-verifies.com opinion-system.fr immodvisor.com
 orias.fr
+doctolib.fr doctolib.com ameli.fr annuairesante.ameli.fr sante.fr annuaire.sante.fr esante.gouv.fr
+maiia.com keldoc.com rdvmedicaux.com mondocteur.fr qare.fr livi.fr docavenue.com medecindirect.fr
+ordre.medecin.fr conseil-national.medecin.fr ordre-chirurgiens-dentistes.fr oncd.org
+ordre.pharmacien.fr pharmagarde.fr 3237.fr monpharmacien-idf.fr
+lemedecin.fr docteurclic.com dentiste.annuaire-sante.fr
+syntec-ingenierie.fr cinov.fr geometre-expert.fr
 wix.com wixsite.com wordpress.com jimdo.com jimdosite.com site123.me webnode.fr
 """.split())
 

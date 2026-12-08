@@ -140,4 +140,25 @@ Changement de cap fait :
 - app/contexte.py : fiche(connexion, siren) → lignes Activité, Où, Depuis, Effectif, Établissements, Chiffre d'affaires, Résultat net ; « non publiée » si absent.
 - Écrans (encore fictifs) : menu et titre « Mes prospects », /prospects, filtre Prescripteurs / Clients directs, colonne Contexte, fiche de contexte sur l'écran 4, cibles en deux groupes sur l'écran 1, un 6e cabinet fictif client direct (dentiste).
 - tests/test_selection.py, tests/test_contexte.py, tests/donnees_api/sante_86.21Z.json ; tests du registre et des écrans mis à jour.
-Prochaine étape : l'étape 4 (lecture des sites), qui extraira aussi la présentation de l'activité, les spécialités et la taille de l'équipe.
+
+Décisions de l'étape 4 (8 décembre 2026) :
+- E-mails devinés : SEULEMENT si le site montre déjà le format (ex. c.dupont@ publié → h.martin@ « deviné (même format) »). Sinon rien de deviné, l'adresse générale suffit. Jamais sur une messagerie grand public (gmail, orange…).
+- Portables (06, 07) : gardés seulement s'ils sont publiés sur le site du cabinet, avec l'étiquette « mobile ». Fax ignorés.
+- Présentation : extrait recopié de 300 caractères au plus, avec l'adresse de la page.
+- Signaux clients directs : installation récente (site, ou registre si créé il y a 3 ans au plus), recherche d'associé ou de successeur, cession de patientèle/clientèle, départ en retraite, création de SEL/SCM/SELARL, recrutement.
+- Annuaires de santé refusés (Doctolib, Ameli, sante.fr, ordres des médecins, dentistes et pharmaciens, Maiia, Keldoc…) et d'ingénierie (Syntec, Cinov), dans app/sites/filtres.py.
+- Minimisation (RGPD) : des personnes du site, on ne garde que les décideurs (2 au plus) et leurs adresses ; les adresses générales et les téléphones du cabinet sont gardés. Pas les salariés.
+- Sites protégés contre les robots : notés « site protégé », jamais contournés.
+
+Étape 4 (lecture des sites) faite, sans toucher aux écrans :
+- app/lecture/texte.py : texte visible, lignes, phrases, retrait des témoignages et des scripts, pages anti-robots.
+- app/lecture/personnes.py : noms français (Me, Dr, NOMS EN MAJUSCULES), titres et rang (titulaire/gérant/président 100, associé 95, praticien 80, directeur 40, collaborateur/adjoint/clerc 10, honoraire/ancien écarté), cartes, schema.org, phrases (« fondé par », « Me X, notaire associé »), personnes parties ou décédées retirées, 2 décideurs, confirmation par le registre ; liens du menu (équipe ×2, mentions légales, contact, recrutement/compétences).
+- app/lecture/coordonnees.py : e-mails publiés (y compris masqués), adresses générales, format déduit, téléphones français.
+- app/lecture/analyse.py : signaux (prescripteurs : transmission, cession, succession, donation, création d'entreprise, patrimoine, recrutement, partenaires, CGP cité ou non), spécialités par métier, taille de l'équipe, présentation, SIREN sur le site, notaire/avocat lu sur le site pour les 69.10 « inconnu » (reclassés).
+- app/lecture/lecture_sites.py : robots.txt, 6 pages au plus, 1 à 2 s entre pages d'un site, 8 cabinets en parallèle ; tables lectures, pages_lues, personnes, telephones, emails, signaux, specialites (source et date partout). Relancer ne relit rien.
+- app/contexte.py : la fiche ajoute Présentation (site), Spécialités (site), Équipe (site), « non publiée » sinon, avec la page source.
+- Banc : tests/sites_fictifs/banc/ (8 sites : notaire, avocat, expert-comptable, dentiste, pharmacie, ingénierie, site protégé, médecin) + tests/banc_lecture.py (bonnes réponses). scripts/banc_lecture.py affiche le score et le temps : 111/111 au 8/12/2026.
+- tests/test_lecture.py (banc, politesse, relance, minimisation, cas unitaires) ; annuaires de santé ajoutés à tests/test_sites.py.
+- scripts/test_lecture_reel.py <ville> <rayon> [--metiers …] [--max 150] [--details] : test réel, base temporaire, à lancer seulement sur demande.
+- Limites connues : les 69.10 « inconnu » ne sont pas sélectionnés, donc pas encore lus (la reclassification est prête, il faudra décider quand les lire) ; les signaux et spécialités sont des mots-clés (un mot présent dans un menu ou une phrase générale compte) ; la taille d'équipe n'est trouvée que si le site la dit en chiffres ou nomme au moins 3 personnes.
+Prochaine étape : l'étape 5 (vérification des e-mails, Reoon en option).

@@ -135,6 +135,83 @@ CREATE TABLE IF NOT EXISTS sites (
     lu_le        TEXT NOT NULL
 );
 
+-- Étape 4 : lecture du site (une ligne par cabinet lu ; relancer ne relit pas)
+CREATE TABLE IF NOT EXISTS lectures (
+    siren            TEXT PRIMARY KEY REFERENCES cabinets(siren) ON DELETE CASCADE,
+    statut           TEXT NOT NULL,     -- lu, site protégé, robots.txt interdit, ne répond pas
+    url_site         TEXT,
+    pages            INTEGER NOT NULL DEFAULT 0,
+    siren_confirme   INTEGER NOT NULL DEFAULT 0,   -- SIREN trouvé sur le site (mentions légales)
+    presentation     TEXT,              -- extrait recopié, 300 caractères au plus
+    presentation_url TEXT,
+    taille_equipe    INTEGER,
+    equipe_texte     TEXT,              -- la phrase ou le décompte qui donne la taille
+    equipe_url       TEXT,
+    categorie_site   TEXT,              -- notaire / avocat lu sur le site (69.10 « inconnu »)
+    lu_le            TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pages_lues (
+    siren       TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    url         TEXT NOT NULL,
+    statut_http INTEGER,
+    lu_le       TEXT NOT NULL,
+    PRIMARY KEY (siren, url)
+);
+
+CREATE TABLE IF NOT EXISTS personnes (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    siren             TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    prenom            TEXT NOT NULL,
+    nom               TEXT NOT NULL,
+    titre             TEXT,
+    decideur          INTEGER NOT NULL DEFAULT 0,
+    rang              INTEGER NOT NULL DEFAULT 0,
+    confirme_registre INTEGER NOT NULL DEFAULT 0,
+    source_url        TEXT NOT NULL,
+    extrait           TEXT,
+    lu_le             TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS telephones (
+    siren      TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    numero     TEXT NOT NULL,           -- « 03 20 00 00 00 »
+    type       TEXT NOT NULL,           -- fixe, mobile, numéro spécial
+    source_url TEXT NOT NULL,
+    lu_le      TEXT NOT NULL,
+    PRIMARY KEY (siren, numero)
+);
+
+CREATE TABLE IF NOT EXISTS emails (
+    siren      TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    adresse    TEXT NOT NULL,
+    statut     TEXT NOT NULL,           -- publiée, générale, deviné (même format)
+    prenom     TEXT,                    -- à qui elle est, si on le sait
+    nom        TEXT,
+    raison     TEXT NOT NULL,
+    source_url TEXT,                    -- vide pour une adresse devinée
+    lu_le      TEXT NOT NULL,
+    PRIMARY KEY (siren, adresse)
+);
+
+CREATE TABLE IF NOT EXISTS signaux (
+    siren      TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    signal     TEXT NOT NULL,
+    extrait    TEXT,
+    source     TEXT NOT NULL,           -- site ou registre
+    source_url TEXT,
+    lu_le      TEXT NOT NULL,
+    PRIMARY KEY (siren, signal)
+);
+
+CREATE TABLE IF NOT EXISTS specialites (
+    siren      TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    specialite TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    lu_le      TEXT NOT NULL,
+    PRIMARY KEY (siren, specialite)
+);
+
 -- Recherches Serper consommées (quota de la clé du CGP)
 CREATE TABLE IF NOT EXISTS utilisation_serper (
     mois       TEXT PRIMARY KEY,        -- AAAA-MM
