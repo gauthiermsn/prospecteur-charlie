@@ -8,29 +8,23 @@ Appel adapté de Sellbird (sellbird/collectors/discover.py, classe Serper :
 point d'entrée, en-tête X-API-KEY, num ≤ 10 pour les comptes gratuits).
 """
 
-import os
 import sqlite3
 from datetime import datetime
 
 import httpx
 
+from app import cles
 from app.registre.client import ErreurRegistre, Rythme, obtenir_post
 from app.sites.filtres import nom_correspond_domaine, normaliser_url, raison_refus, similarite_noms
 
 URL_SERPER = "https://google.serper.dev/search"
-SERVICE_COFFRE = "prospecteur-charlie"
+SERVICE_COFFRE = cles.SERVICE_COFFRE
 NOM_CLE = "serper"
 
 
 def lire_cle() -> str | None:
     """La clé Serper du CGP, ou None. Aucune erreur si le coffre est indisponible."""
-    try:
-        import keyring
-        cle = keyring.get_password(SERVICE_COFFRE, NOM_CLE)
-    except Exception:  # coffre absent ou verrouillé : on fait sans
-        cle = None
-    cle = cle or os.environ.get("SERPER_API_KEY")
-    return cle.strip() if cle and cle.strip() else None
+    return cles.lire_cle(NOM_CLE)
 
 
 def compter_recherche(connexion: sqlite3.Connection) -> None:

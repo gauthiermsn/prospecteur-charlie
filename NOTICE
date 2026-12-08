@@ -133,3 +133,9 @@ Détail par fichier :
   - app/sites/domaines.py et app/sites/linkedin.py (8 décembre 2026) : écrits
     pour le Prospecteur ; la recherche passe par l'appel Serper repris de
     Sellbird (voir app/sites/serper.py).
+  - app/emails/reoon.py (8 décembre 2026) : verify_reoon, _status_from_verdict
+    et _redact de sellbird/integrations/email_finder.py. Modifié : verdicts en
+    français (vérifiée, risquée, invalide, non concluante), client poli du
+    Prospecteur, arrêt propre si la clé est refusée ou les crédits épuisés.
+  - app/emails/verification.py et app/cles.py (8 décembre 2026) : écrits pour
+    le Prospecteur.

@@ -165,7 +165,8 @@ def _enregistrer(connexion, cab, statut, url, pages, demandees, lecture: Lecture
         if e.statut != GENERALE and e.personne not in decideurs:
             continue  # adresse d'un salarié ou sans propriétaire : pas utile, pas gardée
         prenom, nom = e.personne or (None, None)
-        connexion.execute("INSERT OR IGNORE INTO emails VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        connexion.execute("INSERT OR IGNORE INTO emails (siren, adresse, statut, prenom, nom, raison, source_url, lu_le) "
+                          "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                           (cab["siren"], e.adresse, e.statut, prenom, nom, e.raison, e.source_url or None, lu_le))
     for s in lecture.signaux:
         connexion.execute("INSERT OR IGNORE INTO signaux VALUES (?, ?, ?, ?, ?, ?)",

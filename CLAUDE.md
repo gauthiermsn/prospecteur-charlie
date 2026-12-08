@@ -171,3 +171,9 @@ Lot A (OpenStreetMap pour tous les métiers, LinkedIn, domaine deviné) fait :
 - app/sites/linkedin.py : chercher_linkedin() avec clé Serper seulement ; décideurs du site, sinon dirigeants du registre non protégés ; 2 par cabinet ; lien gardé si linkedin.com/in/ et prénom + nom dans le titre ; compté dans utilisation_serper ; relance sans nouvelle recherche. Sera appelé par la recherche en arrière-plan (étape 7).
 - app/base.py : colonne telephones.source (mise à niveau automatique des bases existantes : COLONNES_AJOUTEES), table liens_linkedin.
 - tests/test_lot_a.py, tests/donnees_api/overpass_sante.json et serper_linkedin.json.
+
+Étape 5 (vérification des e-mails, Reoon en option) faite :
+- app/cles.py : lire / enregistrer / effacer une clé (coffre Windows, service « prospecteur-charlie », noms « serper » et « reoon » ; ou SERPER_API_KEY / REOON_API_KEY) ; masquer() pour l'affichage. Serper l'utilise aussi.
+- app/emails/reoon.py : adapté de verify_reoon de Sellbird (mode power) ; verdicts vérifiée / risquée (accepte tout) / invalide / non concluante ; clé refusée (401/403) ou crédits épuisés (402 ou message) → arrêt propre ; httpx tenu à WARNING (la clé passe dans l'adresse de la requête).
+- app/emails/verification.py : verifier_emails() pour les cabinets sélectionnés ; déduites d'abord, puis publiées, puis générales ; 4 en parallèle, 2/s ; résultat + détail + service + date sur la ligne (colonnes emails.verification, verification_detail, verifie_par, verifie_le) ; utilisation_reoon par mois ; relance sans revérifier. Sans clé : rien n'est envoyé. fiabilite() = libellé affiché (vérifiée, risquée, invalide, sinon publiée / générale / déduite).
+- tests/test_verification_emails.py (réponses Reoon fictives).

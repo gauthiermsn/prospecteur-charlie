@@ -192,6 +192,10 @@ CREATE TABLE IF NOT EXISTS emails (
     raison     TEXT NOT NULL,
     source_url TEXT,                    -- vide pour une adresse devinée
     lu_le      TEXT NOT NULL,
+    verification        TEXT,           -- étape 5 : vérifiée, risquée, invalide, non concluante ; NULL = pas vérifiée
+    verification_detail TEXT,
+    verifie_par         TEXT,           -- Reoon
+    verifie_le          TEXT,
     PRIMARY KEY (siren, adresse)
 );
 
@@ -225,6 +229,12 @@ CREATE TABLE IF NOT EXISTS liens_linkedin (
     PRIMARY KEY (siren, prenom, nom)
 );
 
+-- Vérifications Reoon consommées (crédits de la clé du CGP)
+CREATE TABLE IF NOT EXISTS utilisation_reoon (
+    mois          TEXT PRIMARY KEY,     -- AAAA-MM
+    verifications INTEGER NOT NULL DEFAULT 0
+);
+
 -- Recherches Serper consommées (quota de la clé du CGP)
 CREATE TABLE IF NOT EXISTS utilisation_serper (
     mois       TEXT PRIMARY KEY,        -- AAAA-MM
@@ -239,6 +249,10 @@ CREATE INDEX IF NOT EXISTS idx_dirigeants_siren ON dirigeants(siren);
 # Colonnes ajoutées après coup : une base déjà créée les reçoit à l'ouverture.
 COLONNES_AJOUTEES = (
     ("telephones", "source", "TEXT NOT NULL DEFAULT 'site'"),
+    ("emails", "verification", "TEXT"),
+    ("emails", "verification_detail", "TEXT"),
+    ("emails", "verifie_par", "TEXT"),
+    ("emails", "verifie_le", "TEXT"),
 )
 
 
