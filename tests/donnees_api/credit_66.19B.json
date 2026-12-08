@@ -1,0 +1,104 @@
+{
+  "results": [
+    {
+      "siren": "900000011",
+      "nom_complet": "EXEMPLE COURTAGE FINANCEMENT",
+      "nom_raison_sociale": "EXEMPLE COURTAGE FINANCEMENT",
+      "sigle": null,
+      "activite_principale": "66.19B",
+      "nature_juridique": "5499",
+      "etat_administratif": "A",
+      "date_creation": "2009-03-01",
+      "tranche_effectif_salarie": "01",
+      "annee_tranche_effectif_salarie": "2024",
+      "categorie_entreprise": "PME",
+      "statut_diffusion": "O",
+      "opposition_diffusion_commerciale": false,
+      "complements": {
+        "est_avocat": false,
+        "liste_idcc": null
+      },
+      "dirigeants": [],
+      "matching_etablissements": [
+        {
+          "siret": "90000001100011",
+          "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.01",
+          "longitude": "3.0",
+          "etat_administratif": "A",
+          "est_siege": true,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null
+        }
+      ],
+      "siege": {
+        "siret": "90000001100011",
+        "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+        "code_postal": "99000",
+        "libelle_commune": "EXEMPLEVILLE",
+        "latitude": "50.01",
+        "longitude": "3.0",
+        "etat_administratif": "A",
+        "est_siege": true,
+        "liste_idcc": null,
+        "liste_enseignes": null,
+        "nom_commercial": null
+      }
+    },
+    {
+      "siren": "900000012",
+      "nom_complet": "EXEMPLE PAIEMENTS",
+      "nom_raison_sociale": "EXEMPLE PAIEMENTS",
+      "sigle": null,
+      "activite_principale": "66.19B",
+      "nature_juridique": "5710",
+      "etat_administratif": "A",
+      "date_creation": "2009-03-01",
+      "tranche_effectif_salarie": null,
+      "annee_tranche_effectif_salarie": null,
+      "categorie_entreprise": "PME",
+      "statut_diffusion": "O",
+      "opposition_diffusion_commerciale": false,
+      "complements": {
+        "est_avocat": false,
+        "liste_idcc": null
+      },
+      "dirigeants": [],
+      "matching_etablissements": [
+        {
+          "siret": "90000001200011",
+          "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.02",
+          "longitude": "3.0",
+          "etat_administratif": "A",
+          "est_siege": true,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null
+        }
+      ],
+      "siege": {
+        "siret": "90000001200011",
+        "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+        "code_postal": "99000",
+        "libelle_commune": "EXEMPLEVILLE",
+        "latitude": "50.02",
+        "longitude": "3.0",
+        "etat_administratif": "A",
+        "est_siege": true,
+        "liste_idcc": null,
+        "liste_enseignes": null,
+        "nom_commercial": null
+      }
+    }
+  ],
+  "total_results": 2,
+  "page": 1,
+  "per_page": 25,
+  "total_pages": 1
+}

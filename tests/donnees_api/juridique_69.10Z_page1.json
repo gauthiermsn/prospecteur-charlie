@@ -1,0 +1,202 @@
+{
+  "results": [
+    {
+      "siren": "900000001",
+      "nom_complet": "SCP ALPHA ET BETA",
+      "nom_raison_sociale": "SCP ALPHA ET BETA",
+      "sigle": null,
+      "activite_principale": "69.10Z",
+      "nature_juridique": "6565",
+      "etat_administratif": "A",
+      "date_creation": "2009-03-01",
+      "tranche_effectif_salarie": "11",
+      "annee_tranche_effectif_salarie": "2024",
+      "categorie_entreprise": "PME",
+      "statut_diffusion": "O",
+      "opposition_diffusion_commerciale": false,
+      "complements": {
+        "est_avocat": false,
+        "liste_idcc": null
+      },
+      "dirigeants": [
+        {
+          "nom": "EXEMPLE",
+          "prenoms": "Claire",
+          "qualite": "Notaire associé",
+          "type_dirigeant": "personne physique",
+          "annee_de_naissance": "1970",
+          "date_de_naissance": "1970-01",
+          "nationalite": "Française"
+        },
+        {
+          "nom": "[PROTÉGÉ]",
+          "prenoms": "[PROTÉGÉ]",
+          "qualite": "Notaire associé",
+          "type_dirigeant": "personne physique"
+        },
+        {
+          "siren": "900000099",
+          "denomination": "HOLDING EXEMPLE",
+          "qualite": "Associé",
+          "type_dirigeant": "personne morale"
+        }
+      ],
+      "matching_etablissements": [
+        {
+          "siret": "90000000100011",
+          "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.018",
+          "longitude": "3.0",
+          "etat_administratif": "A",
+          "est_siege": true,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null
+        }
+      ],
+      "siege": {
+        "siret": "90000000100011",
+        "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+        "code_postal": "99000",
+        "libelle_commune": "EXEMPLEVILLE",
+        "latitude": "50.018",
+        "longitude": "3.0",
+        "etat_administratif": "A",
+        "est_siege": true,
+        "liste_idcc": null,
+        "liste_enseignes": null,
+        "nom_commercial": null
+      }
+    },
+    {
+      "siren": "900000002",
+      "nom_complet": "CABINET GAMMA",
+      "nom_raison_sociale": "CABINET GAMMA",
+      "sigle": null,
+      "activite_principale": "69.10Z",
+      "nature_juridique": "5485",
+      "etat_administratif": "A",
+      "date_creation": "2009-03-01",
+      "tranche_effectif_salarie": "01",
+      "annee_tranche_effectif_salarie": "2024",
+      "categorie_entreprise": "PME",
+      "statut_diffusion": "O",
+      "opposition_diffusion_commerciale": true,
+      "complements": {
+        "est_avocat": true,
+        "liste_idcc": null
+      },
+      "dirigeants": [],
+      "matching_etablissements": [
+        {
+          "siret": "90000000200011",
+          "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.0045",
+          "longitude": "3.0",
+          "etat_administratif": "F",
+          "est_siege": true,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null
+        },
+        {
+          "siret": "90000000200029",
+          "adresse": "29 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.072",
+          "longitude": "3.0",
+          "etat_administratif": "A",
+          "est_siege": false,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null
+        },
+        {
+          "siret": "90000000200037",
+          "adresse": "37 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.027",
+          "longitude": "3.0",
+          "etat_administratif": "A",
+          "est_siege": false,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null
+        }
+      ],
+      "siege": {
+        "siret": "90000000200011",
+        "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+        "code_postal": "99000",
+        "libelle_commune": "EXEMPLEVILLE",
+        "latitude": "50.0045",
+        "longitude": "3.0",
+        "etat_administratif": "F",
+        "est_siege": true,
+        "liste_idcc": null,
+        "liste_enseignes": null,
+        "nom_commercial": null
+      }
+    },
+    {
+      "siren": "900000003",
+      "nom_complet": "SELARL DELTA",
+      "nom_raison_sociale": "SELARL DELTA",
+      "sigle": null,
+      "activite_principale": "69.10Z",
+      "nature_juridique": "5485",
+      "etat_administratif": "A",
+      "date_creation": "2009-03-01",
+      "tranche_effectif_salarie": null,
+      "annee_tranche_effectif_salarie": null,
+      "categorie_entreprise": "PME",
+      "statut_diffusion": "O",
+      "opposition_diffusion_commerciale": null,
+      "complements": {
+        "est_avocat": false,
+        "liste_idcc": [
+          "3250"
+        ]
+      },
+      "dirigeants": [],
+      "matching_etablissements": [
+        {
+          "siret": "90000000300011",
+          "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.036",
+          "longitude": "3.0",
+          "etat_administratif": "A",
+          "est_siege": true,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null
+        }
+      ],
+      "siege": {
+        "siret": "90000000300011",
+        "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+        "code_postal": "99000",
+        "libelle_commune": "EXEMPLEVILLE",
+        "latitude": "50.036",
+        "longitude": "3.0",
+        "etat_administratif": "A",
+        "est_siege": true,
+        "liste_idcc": null,
+        "liste_enseignes": null,
+        "nom_commercial": null
+      }
+    }
+  ],
+  "total_results": 7,
+  "page": 1,
+  "per_page": 25,
+  "total_pages": 2
+}

@@ -1,0 +1,200 @@
+{
+  "results": [
+    {
+      "siren": "900000004",
+      "nom_complet": "EXEMPLE CONSEIL",
+      "nom_raison_sociale": "EXEMPLE CONSEIL",
+      "sigle": null,
+      "activite_principale": "69.10Z",
+      "nature_juridique": "5499",
+      "etat_administratif": "A",
+      "date_creation": "2009-03-01",
+      "tranche_effectif_salarie": "NN",
+      "annee_tranche_effectif_salarie": "2024",
+      "categorie_entreprise": "PME",
+      "statut_diffusion": "O",
+      "opposition_diffusion_commerciale": false,
+      "complements": {
+        "est_avocat": false,
+        "liste_idcc": null
+      },
+      "dirigeants": [],
+      "matching_etablissements": [
+        {
+          "siret": "90000000400011",
+          "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.036",
+          "longitude": "3.0",
+          "etat_administratif": "A",
+          "est_siege": true,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null
+        }
+      ],
+      "siege": {
+        "siret": "90000000400011",
+        "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+        "code_postal": "99000",
+        "libelle_commune": "EXEMPLEVILLE",
+        "latitude": "50.036",
+        "longitude": "3.0",
+        "etat_administratif": "A",
+        "est_siege": true,
+        "liste_idcc": null,
+        "liste_enseignes": null,
+        "nom_commercial": null
+      }
+    },
+    {
+      "siren": "900000005",
+      "nom_complet": "OFFICE NOTARIAL EPSILON",
+      "nom_raison_sociale": "OFFICE NOTARIAL EPSILON",
+      "sigle": null,
+      "activite_principale": "69.10Z",
+      "nature_juridique": "5485",
+      "etat_administratif": "C",
+      "date_creation": "2009-03-01",
+      "tranche_effectif_salarie": null,
+      "annee_tranche_effectif_salarie": null,
+      "categorie_entreprise": "PME",
+      "statut_diffusion": "O",
+      "opposition_diffusion_commerciale": false,
+      "complements": {
+        "est_avocat": false,
+        "liste_idcc": null
+      },
+      "dirigeants": [],
+      "matching_etablissements": [
+        {
+          "siret": "90000000500011",
+          "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.01",
+          "longitude": "3.0",
+          "etat_administratif": "A",
+          "est_siege": true,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null
+        }
+      ],
+      "siege": {
+        "siret": "90000000500011",
+        "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+        "code_postal": "99000",
+        "libelle_commune": "EXEMPLEVILLE",
+        "latitude": "50.01",
+        "longitude": "3.0",
+        "etat_administratif": "A",
+        "est_siege": true,
+        "liste_idcc": null,
+        "liste_enseignes": null,
+        "nom_commercial": null
+      }
+    },
+    {
+      "siren": "900000006",
+      "nom_complet": "ZETA AVOCATS",
+      "nom_raison_sociale": "ZETA AVOCATS",
+      "sigle": null,
+      "activite_principale": "69.10Z",
+      "nature_juridique": "5485",
+      "etat_administratif": "A",
+      "date_creation": "2009-03-01",
+      "tranche_effectif_salarie": null,
+      "annee_tranche_effectif_salarie": null,
+      "categorie_entreprise": "PME",
+      "statut_diffusion": "O",
+      "opposition_diffusion_commerciale": false,
+      "complements": {
+        "est_avocat": false,
+        "liste_idcc": null
+      },
+      "dirigeants": [],
+      "matching_etablissements": [
+        {
+          "siret": "90000000600011",
+          "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.135",
+          "longitude": "3.0",
+          "etat_administratif": "A",
+          "est_siege": true,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null
+        }
+      ],
+      "siege": {
+        "siret": "90000000600011",
+        "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+        "code_postal": "99000",
+        "libelle_commune": "EXEMPLEVILLE",
+        "latitude": "50.135",
+        "longitude": "3.0",
+        "etat_administratif": "A",
+        "est_siege": true,
+        "liste_idcc": null,
+        "liste_enseignes": null,
+        "nom_commercial": null
+      }
+    },
+    {
+      "siren": "900000007",
+      "nom_complet": "OFFICE NOTARIAL ETA",
+      "nom_raison_sociale": "OFFICE NOTARIAL ETA",
+      "sigle": null,
+      "activite_principale": "69.10Z",
+      "nature_juridique": "5485",
+      "etat_administratif": "A",
+      "date_creation": "2009-03-01",
+      "tranche_effectif_salarie": "21",
+      "annee_tranche_effectif_salarie": "2024",
+      "categorie_entreprise": "PME",
+      "statut_diffusion": "O",
+      "opposition_diffusion_commerciale": false,
+      "complements": {
+        "est_avocat": false,
+        "liste_idcc": null
+      },
+      "dirigeants": [],
+      "matching_etablissements": [
+        {
+          "siret": "90000000700011",
+          "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+          "code_postal": "99000",
+          "libelle_commune": "EXEMPLEVILLE",
+          "latitude": "50.045",
+          "longitude": "3.0",
+          "etat_administratif": "A",
+          "est_siege": true,
+          "liste_idcc": null,
+          "liste_enseignes": null,
+          "nom_commercial": null
+        }
+      ],
+      "siege": {
+        "siret": "90000000700011",
+        "adresse": "11 RUE EXEMPLE 99000 EXEMPLEVILLE",
+        "code_postal": "99000",
+        "libelle_commune": "EXEMPLEVILLE",
+        "latitude": "50.045",
+        "longitude": "3.0",
+        "etat_administratif": "A",
+        "est_siege": true,
+        "liste_idcc": null,
+        "liste_enseignes": null,
+        "nom_commercial": null
+      }
+    }
+  ],
+  "total_results": 7,
+  "page": 2,
+  "per_page": 25,
+  "total_pages": 2
+}

@@ -1,0 +1,28 @@
+{
+  "type": "FeatureCollection",
+  "query": "Exempleville",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3.0,
+          50.0
+        ]
+      },
+      "properties": {
+        "label": "Exempleville",
+        "score": 0.96,
+        "id": "99001",
+        "type": "municipality",
+        "name": "Exempleville",
+        "postcode": "99000",
+        "citycode": "99001",
+        "city": "Exempleville",
+        "context": "99, Département fictif",
+        "_type": "address"
+      }
+    }
+  ]
+}

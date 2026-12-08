@@ -61,10 +61,23 @@ Retiré :
   - Toute connexion à une IA (Claude, Codex) et tout abonnement IA.
 
 Ajouté :
-  - Registre officiel français (API Recherche d'entreprises, API Adresse).
+  - Registre officiel français (API Recherche d'entreprises,
+    géocodage de l'IGN).
   - Spécialités du CGP, cibles proposées, signaux propres aux CGP.
   - Résumé « Situation » et note de priorité sur 100, sans IA.
   - Tableau de bord de suivi, notes, export Excel, interface Charlie Club.
 
 Chaque fichier repris de Sellbird indiquera en tête son origine et la date
 de sa modification.
+
+Détail par fichier :
+  - app/registre/client.py (8 décembre 2026) : espacement des requêtes et
+    reprise après HTTP 429 avec l'en-tête Retry-After, adaptés de
+    sellbird/collectors/discover.py (classe TinyFish : _pace et fetch).
+    Modifié : débit exprimé en requêtes par seconde, 3 reprises au plus,
+    attente plafonnée à 60 s, reprise après coupure réseau ou erreur 5xx,
+    messages en français.
+  - app/registre/geocodage.py (8 décembre 2026) : mémorisation définitive de
+    chaque ville géocodée, idée reprise de geocode_city dans
+    sellbird/collectors/discover.py. Modifié : service de l'IGN (Géoplateforme)
+    au lieu de Nominatim, cache dans la base SQLite du Prospecteur.

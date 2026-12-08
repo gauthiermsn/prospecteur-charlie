@@ -1,0 +1,116 @@
+"""Base de données locale (SQLite) : tout reste sur l'ordinateur du CGP.
+
+Chaque ligne garde sa source et sa date de lecture (RGPD).
+Des dirigeants, on ne garde que le nom, les prénoms et la qualité :
+ni date de naissance, ni nationalité.
+"""
+
+import sqlite3
+from pathlib import Path
+
+DOSSIER_DONNEES = Path(__file__).resolve().parents[1] / "donnees"
+CHEMIN_PAR_DEFAUT = DOSSIER_DONNEES / "prospecteur.sqlite"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS villes (
+    requete      TEXT PRIMARY KEY,      -- la ville telle que tapée, simplifiée
+    nom          TEXT NOT NULL,
+    code_insee   TEXT,
+    code_postal  TEXT,
+    latitude     REAL NOT NULL,
+    longitude    REAL NOT NULL,
+    source       TEXT NOT NULL,
+    lu_le        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS recherches (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    ville         TEXT NOT NULL,
+    code_insee    TEXT,
+    latitude      REAL NOT NULL,
+    longitude     REAL NOT NULL,
+    rayon_km      INTEGER NOT NULL,
+    metiers       TEXT NOT NULL,        -- liste JSON
+    lancee_le     TEXT NOT NULL,
+    terminee_le   TEXT,
+    nb_trouves    INTEGER,
+    nb_nouveaux   INTEGER,
+    incomplete    INTEGER NOT NULL DEFAULT 0,
+    avertissements TEXT,                -- liste JSON
+    source        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cabinets (
+    siren              TEXT PRIMARY KEY,
+    nom                TEXT NOT NULL,
+    sigle              TEXT,
+    categorie          TEXT NOT NULL,   -- notaire, avocat, autre juridique, inconnu, expert-comptable…
+    raison_categorie   TEXT NOT NULL,
+    courtier_probable  INTEGER NOT NULL DEFAULT 0,
+    code_naf           TEXT,
+    nature_juridique   TEXT,
+    date_creation      TEXT,
+    tranche_effectif   TEXT,
+    annee_effectif     TEXT,
+    categorie_entreprise TEXT,
+    est_avocat         INTEGER,
+    liste_idcc         TEXT,            -- liste JSON
+    opposition_prospection INTEGER,     -- 1 refus, 0 pas de refus, NULL inconnu (absent du RNE)
+    statut_diffusion   TEXT,
+    premiere_recherche INTEGER REFERENCES recherches(id),
+    source             TEXT NOT NULL,
+    source_url         TEXT NOT NULL,
+    lu_le              TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS etablissements (
+    siret        TEXT PRIMARY KEY,
+    siren        TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    adresse      TEXT,
+    code_postal  TEXT,
+    commune      TEXT,
+    latitude     REAL,
+    longitude    REAL,
+    distance_km  REAL,                  -- depuis le centre de la recherche qui l'a trouvé
+    est_siege    INTEGER,
+    source       TEXT NOT NULL,
+    lu_le        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dirigeants (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    siren         TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    type          TEXT NOT NULL,        -- personne ou société
+    nom           TEXT,
+    prenoms       TEXT,
+    qualite       TEXT,
+    denomination  TEXT,                 -- pour une société dirigeante
+    siren_societe TEXT,
+    protege       INTEGER NOT NULL DEFAULT 0,  -- 1 : le dirigeant a refusé la diffusion
+    source        TEXT NOT NULL,
+    lu_le         TEXT NOT NULL
+);
+
+-- Quels cabinets chaque recherche a vus (y compris ceux déjà connus)
+CREATE TABLE IF NOT EXISTS recherche_cabinets (
+    recherche_id INTEGER NOT NULL REFERENCES recherches(id) ON DELETE CASCADE,
+    siren        TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    siret        TEXT,
+    distance_km  REAL,
+    PRIMARY KEY (recherche_id, siren)
+);
+
+CREATE INDEX IF NOT EXISTS idx_etablissements_siren ON etablissements(siren);
+CREATE INDEX IF NOT EXISTS idx_dirigeants_siren ON dirigeants(siren);
+"""
+
+
+def ouvrir_base(chemin: Path | str | None = None) -> sqlite3.Connection:
+    """Ouvre (ou crée) la base. Par défaut : donnees/prospecteur.sqlite."""
+    chemin = Path(chemin) if chemin else CHEMIN_PAR_DEFAUT
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    connexion = sqlite3.connect(chemin)
+    connexion.row_factory = sqlite3.Row
+    connexion.execute("PRAGMA foreign_keys = ON")
+    connexion.executescript(SCHEMA)
+    return connexion

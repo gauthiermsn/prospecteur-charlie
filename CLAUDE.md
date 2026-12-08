@@ -28,7 +28,7 @@ On RETIRE : écriture et envoi de mails, relances, gestion des réponses, chauff
 
 ## Ce qu'on ajoute pour la France et les CGP
 - Source principale des cabinets : l'API Recherche d'entreprises de l'État (recherche-entreprises.api.gouv.fr), gratuite et sans clé : recherche par code NAF (69.10Z activités juridiques, 69.20Z activités comptables, 68.31Z agences immobilières, 66.19B intermédiaires en crédit…), autour d'un point GPS dans un rayon (50 km maximum), avec les dirigeants officiels. Respecter ses limites de requêtes.
-- Géocodage de la ville : API Adresse de l'État (gratuite).
+- Géocodage de la ville : service de l'IGN data.geopf.fr/geocodage (gratuit ; remplace l'ancienne api-adresse.data.gouv.fr).
 - Recherche du site web de chaque cabinet (le registre ne le donne pas) : OpenStreetMap d'abord, puis, si le CGP a mis une clé Serper, un moteur de recherche. Mesurer le taux de sites trouvés.
 - Lecture du site du CGP lui-même (facultatif) pour repérer ses spécialités par mots-clés : transmission, chefs d'entreprise, retraite, immobilier, professions libérales, expatriés…
 - Correspondance spécialités → cibles proposées (ex. transmission → notaires, avocats d'affaires ; chefs d'entreprise → experts-comptables ; immobilier → agents immobiliers, courtiers).
@@ -79,11 +79,23 @@ Dépôt créé et cloné (licence AGPL-3.0), maquette dans docs/maquette/maquett
 Étape 1 (squelette) faite : `python -m app` lance le serveur sur 127.0.0.1:8770 et ouvre le navigateur.
 Si 8770 est pris, il essaie 8771 à 8779 et ouvre le navigateur sur le port utilisé ; si tout est pris, message clair en français. (8765 est réservé à l'Agent DER : les deux tournent en même temps.)
 - app/main.py : une adresse par écran (/, /recherche-en-cours, /prescripteurs, /cabinet/{id}, /reglages), 404 si cabinet inconnu.
-- app/donnees_fictives.py : les 5 cabinets de la maquette (domaines .test), à remplacer par SQLite à l'étape 2.
+- app/donnees_fictives.py : les 5 cabinets de la maquette (domaines .test), à remplacer par la base SQLite quand les écrans seront branchés (étape 7).
 - app/templates/ (Jinja2) + app/static/style.css : les 5 écrans, responsive sous 900 px (menu en haut, colonnes empilées, tableau en cartes).
 - Alpine.js : spécialités, cibles, rayon et estimation, filtres et recherche, suivi et compteurs, notes. Tout est en mémoire (perdu au rechargement).
 - Boutons pas encore branchés (Lire, Exporter, Arrêter, Sauvegarder, Supprimer…) : petit message « prochaine étape ».
 - Polices et Alpine.js chargés par CDN : à copier dans le projet avant la livraison.
 - tests/test_ecrans.py : chaque écran répond avec son titre, 404 si cabinet inconnu.
 - tests/test_lancement.py : choix du port (premier libre, suivant si pris, aucun libre).
-Prochaine étape : l'étape 2 (registre).
+
+Étape 2 (registre) faite, sans toucher aux écrans :
+- app/base.py : SQLite donnees/prospecteur.sqlite. Tables villes (mémoire du géocodage), recherches, cabinets (SIREN), etablissements (SIRET, adresse, GPS, distance), dirigeants (nom, prénoms, qualité seulement ; [PROTÉGÉ] → protege=1), recherche_cabinets. Source et date sur chaque ligne. Relancer n'ajoute que les nouveaux SIREN, sans rien modifier.
+- app/registre/client.py : 6 requêtes/s, User-Agent honnête, reprise après 429 (Retry-After, 60 s max, 3 reprises) et après coupure (2 reprises). Adapté de Sellbird (voir NOTICE).
+- app/registre/geocodage.py : IGN, type=municipality, coordonnées [longitude, latitude], « Lille (59000) » accepté.
+- app/registre/entreprises.py : near_point, un code NAF par requête, per_page=25, pagination ; code refusé (erreur 400) ignoré avec un avertissement ; au-delà de 10 000 résultats, découpage en 7 cercles (3 niveaux au plus), sinon liste signalée incomplète. Établissement actif le plus proche gardé, dans le rayon.
+- app/registre/metiers.py : codes NAF actuels et NAF 2025 (69.10Y, 69.20Y, 68.31Y, 66.19H, refusés par l'API au 8/12/2026). Classement des 69.10 : notaire / avocat / autre juridique / inconnu, par est_avocat, nature juridique, IDCC, puis nom, avec la raison. IDCC vérifiés (code.travail.gouv.fr, Légifrance) : 2205 notariat ; 3253, 1850, 1000 avocats ; 3250 commissaires de justice et ventes volontaires, 1921 huissiers, 2785 commissaires-priseurs, 3244 professions réglementées auprès des juridictions (administrateurs et mandataires judiciaires, greffiers des tribunaux de commerce, avocats au Conseil d'État), 2706 → autre juridique.
+- Courtiers (66.19B) : tous gardés, « courtier probable » si le nom contient courtage, crédit, prêt ou financement. Plus tard : vérifier avec le registre ORIAS des intermédiaires.
+- Refus de prospection (opposition_diffusion_commerciale) gardé et compté, pas filtré : décision à prendre plus tard.
+- tests/test_registre.py + tests/donnees_api/ : réponses fictives (SIREN 9000000xx), sans réseau.
+- scripts/test_registre_reel.py <ville> <rayon> [--metiers …] [--relancer] : test réel en lecture seule, base temporaire effacée à la fin.
+- Limites connues : le registre ne distingue pas les avocats d'affaires (étapes 4 et 6) ; la date exacte du passage de l'API aux codes NAF 2025 est inconnue (les deux sont interrogés).
+Prochaine étape : l'étape 3 (recherche des sites web).
