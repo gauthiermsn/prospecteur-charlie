@@ -100,4 +100,22 @@ Si 8770 est pris, il essaie 8771 à 8779 et ouvre le navigateur sur le port util
 - Limites connues : le registre ne distingue pas les avocats d'affaires (étapes 4 et 6) ; la date exacte du passage de l'API aux codes NAF 2025 est inconnue (les deux sont interrogés).
 - Test réel Lille 10 km (8/12/2026) : 3 387 cabinets en 84 s et 278 requêtes. Notaires 84, avocats 923, autre juridique 41, inconnu 527, experts-comptables 518, agents immobiliers 1 013, courtiers 281 (dont 39 probables). Refus de prospection : 17 à 46 % selon le métier. Les codes NAF 2025 sont encore refusés par l'API.
   69.10 : 885 avocats sur 923 repérés par l'annuaire du CNB, 66 notaires sur 84 par l'IDCC 2205. Les « inconnu » sont surtout des entrepreneurs individuels (438 sur 527) sans autre indice. Écartés : unités cessées, ou seuls établissements fermés dans la zone.
-Prochaine étape : l'étape 3 (recherche des sites web).
+
+Décisions du 8 décembre 2026, après le test réel :
+- Volume : avant de chercher les sites, on SÉLECTIONNE. Seulement les métiers cochés ; pas les entrepreneurs individuels (nature 1000) sans salarié (tranche NN, 00 ou absente) ; puis les 150 plus pertinents, score sur 100 expliqué : taille (40), proximité (40), dirigeant nommé (20). Le CGP pourra demander « 150 de plus ».
+- Refus de prospection : cachés par défaut (pas sélectionnés), option « afficher quand même » prévue à l'étape 7 ; toujours stockés et comptés. À FAIRE CONFIRMER PAR UN JURISTE.
+- 69.10 « inconnu » : pas sélectionnés. Plus tard, montrés seulement si la lecture du site (étape 4) confirme notaire ou avocat.
+- Vitesse : 8 cabinets en parallèle, mais toujours 1 à 2 s entre deux pages d'un même site.
+
+Étape 3 (sites web) faite, sans toucher aux écrans :
+- app/selection.py : candidats() et selectionner() (lots de 150, rappel = « 150 de plus » ; option afficher_refus). Table selections (rang, score, explication).
+- app/sites/osm.py : une requête Overpass par zone (office=* et shop=estate_agent avec website ou contact:website, rayon + 1,5 km), 2 miroirs, reprise après 429/5xx ; rapprochement nom (mots distinctifs, sans formes juridiques ni « & associés ») + distance ≤ 1,5 km.
+- app/sites/serper.py : seulement si une clé existe (coffre Windows : service « prospecteur-charlie », nom « serper », ou SERPER_API_KEY) ; « nom + ville » ; recherches comptées par mois (table utilisation_serper).
+- app/sites/filtres.py : LA liste des domaines refusés (annuaires, réseaux sociaux, plateformes), en un seul endroit. *.notaires.fr et *.avocat.fr acceptés sauf leurs pages d'annuaire.
+- app/sites/reseau.py : adresses publiques seulement, chaque redirection contrôlée (repris de Sellbird).
+- app/sites/verification.py : robots.txt respecté, page d'accueil qui répond, nom ou ville du cabinet sur la page (sinon « douteux ») ; 1 à 2 s entre pages d'un même site.
+- app/sites/recherche_sites.py : OSM puis Serper, chaque candidat vérifié ; table sites (statut trouvé / douteux / non trouvé, url, source, raison, date). Relancer ne refait pas les cabinets déjà traités.
+- tests/test_sites.py, tests/sites_fictifs/, tests/donnees_api/overpass_* et serper_* : sans réseau.
+- scripts/test_sites_reel.py <ville> <rayon> [--metiers …] [--max 150] [--details] : test réel, base temporaire effacée à la fin.
+- Dépendance ajoutée : keyring.
+Prochaine étape : l'étape 4 (lecture des sites).

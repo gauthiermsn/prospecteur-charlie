@@ -1,0 +1,84 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API (fictif)",
+  "elements": [
+    {
+      "type": "node",
+      "id": 1,
+      "tags": {
+        "name": "Office notarial Alpha et Beta",
+        "office": "notary",
+        "website": "https://alpha-beta.notaires.fr"
+      },
+      "lat": 50.0182,
+      "lon": 3.0
+    },
+    {
+      "type": "node",
+      "id": 2,
+      "tags": {
+        "name": "Gamma Avocats",
+        "office": "lawyer",
+        "website": "https://gamma-homonyme.test"
+      },
+      "lat": 50.08,
+      "lon": 3.0
+    },
+    {
+      "type": "node",
+      "id": 3,
+      "tags": {
+        "name": "Office notarial Eta",
+        "office": "notary",
+        "website": "https://www.facebook.com/eta"
+      },
+      "lat": 50.0451,
+      "lon": 3.0
+    },
+    {
+      "type": "way",
+      "id": 4,
+      "tags": {
+        "name": "Courtage Delta",
+        "office": "financial",
+        "contact:website": "delta-courtage.test"
+      },
+      "center": {
+        "lat": 50.0101,
+        "lon": 3.0
+      }
+    },
+    {
+      "type": "node",
+      "id": 5,
+      "tags": {
+        "name": "Epsilon Conseil",
+        "office": "accountant",
+        "website": "http://cabinet-zz.test"
+      },
+      "lat": 50.0301,
+      "lon": 3.0
+    },
+    {
+      "type": "node",
+      "id": 6,
+      "tags": {
+        "name": "Zeta Audit",
+        "office": "accountant",
+        "website": "https://zeta-audit.test"
+      },
+      "lat": 50.0402,
+      "lon": 3.0
+    },
+    {
+      "type": "node",
+      "id": 7,
+      "lat": 50.0,
+      "lon": 3.0,
+      "tags": {
+        "name": "Sans site",
+        "office": "lawyer"
+      }
+    }
+  ]
+}

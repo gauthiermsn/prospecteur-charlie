@@ -76,7 +76,18 @@ def delai_retry_after(valeur: str | None) -> float:
 
 async def obtenir(client: httpx.AsyncClient, rythme: Rythme, url: str, params: dict,
                   nom_service: str) -> httpx.Response:
-    """GET poli. Renvoie la réponse (y compris une erreur 400, que l'appelant lit).
+    """GET poli. Renvoie la réponse (y compris une erreur 400, que l'appelant lit)."""
+    return await _requete(client, rythme, nom_service, "GET", url, params=params)
+
+
+async def obtenir_post(client: httpx.AsyncClient, rythme: Rythme, url: str, json: dict,
+                       entetes: dict, nom_service: str) -> httpx.Response:
+    """POST poli (JSON), mêmes reprises que obtenir()."""
+    return await _requete(client, rythme, nom_service, "POST", url, json=json, headers=entetes)
+
+
+async def _requete(client, rythme, nom_service, methode, url, **options) -> httpx.Response:
+    """Requête polie.
 
     Erreur 429 : attend le délai demandé (60 s au plus) puis réessaie, 3 fois au plus.
     Coupure réseau ou erreur serveur (5xx) : réessaie 2 fois.
@@ -86,7 +97,7 @@ async def obtenir(client: httpx.AsyncClient, rythme: Rythme, url: str, params: d
     while True:
         await rythme.attendre()
         try:
-            reponse = await client.get(url, params=params)
+            reponse = await client.request(methode, url, **options)
         except httpx.TransportError as erreur:
             if essais_reseau < REPRISES_RESEAU:
                 essais_reseau += 1

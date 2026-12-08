@@ -1,0 +1,17 @@
+{
+  "searchParameters": {
+    "q": "CABINET GAMMA EXEMPLEVILLE"
+  },
+  "organic": [
+    {
+      "title": "Cabinet Gamma - Exempleville - PagesJaunes",
+      "link": "https://www.pagesjaunes.fr/pros/000000",
+      "position": 1
+    },
+    {
+      "title": "Gamma Avocats | Exempleville",
+      "link": "https://www.gamma-avocats.test/",
+      "position": 2
+    }
+  ]
+}

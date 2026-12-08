@@ -1,0 +1,172 @@
+"""Trouver le site web des cabinets sélectionnés d'une recherche.
+
+1. Une requête OpenStreetMap pour toute la zone, puis rapprochement nom + distance.
+2. Si rien de sûr et qu'une clé Serper existe : « nom du cabinet + ville ».
+3. Chaque site candidat est vérifié (robots.txt, page d'accueil, nom ou ville).
+Les cabinets déjà traités ne sont pas refaits. 8 cabinets en parallèle, mais
+toujours 1 à 2 s entre deux pages d'un même site.
+"""
+
+import asyncio
+import sqlite3
+import time
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime
+
+import httpx
+
+from app.registre.client import USER_AGENT, ErreurRegistre, Rythme, nouveau_client
+from app.sites import osm, serper
+from app.sites.filtres import normaliser_domaine
+from app.sites.reseau import client_sites
+from app.sites.verification import DOUTEUX, TROUVE, Politesse, verifier
+
+PARALLELES = 8
+SOURCE_OSM = "OpenStreetMap"
+SOURCE_SERPER = "moteur de recherche (Serper)"
+NON_TROUVE = "non trouvé"
+_PAS_DE_CLE = object()  # valeur par défaut : lire la clé dans le coffre
+
+
+@dataclass
+class BilanSites:
+    selectionnes: int = 0
+    osm: int = 0
+    serper: int = 0
+    douteux: int = 0
+    non_trouves: int = 0
+
+    @property
+    def taux(self) -> float:
+        return (self.osm + self.serper) / self.selectionnes if self.selectionnes else 0.0
+
+
+@dataclass
+class Bilan:
+    categories: dict[str, BilanSites] = field(default_factory=lambda: defaultdict(BilanSites))
+    lieux_osm: int = 0
+    recherches_serper: int = 0
+    deja_traites: int = 0
+    avertissements: list[str] = field(default_factory=list)
+    duree: float = 0.0
+
+
+def _a_traiter(connexion: sqlite3.Connection, recherche_id: int) -> list[sqlite3.Row]:
+    return connexion.execute(
+        """SELECT c.siren, c.nom, c.categorie, e.latitude, e.longitude, e.commune
+           FROM selections s
+           JOIN cabinets c ON c.siren = s.siren
+           JOIN etablissements e ON e.siren = c.siren
+           WHERE s.recherche_id = ? AND c.siren NOT IN (SELECT siren FROM sites)
+           GROUP BY c.siren ORDER BY s.rang""",
+        (recherche_id,),
+    ).fetchall()
+
+
+def _enregistrer(connexion, siren, statut, url, source, raison):
+    connexion.execute(
+        "INSERT OR IGNORE INTO sites VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (siren, statut, url, normaliser_domaine(url) if url else None, source, raison,
+         datetime.now().isoformat(timespec="seconds")),
+    )
+    connexion.commit()
+
+
+async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
+                         cle_serper=_PAS_DE_CLE, paralleles: int = PARALLELES,
+                         transport_api: httpx.AsyncBaseTransport | None = None,
+                         transport_sites: httpx.AsyncBaseTransport | None = None,
+                         politesse: Politesse | None = None, rythme: Rythme | None = None,
+                         sommeil=asyncio.sleep) -> Bilan:
+    """Cherche et vérifie le site de chaque cabinet sélectionné et pas encore traité."""
+    debut = time.monotonic()
+    bilan = Bilan()
+    if cle_serper is _PAS_DE_CLE:
+        cle_serper = serper.lire_cle()
+    politesse = politesse or Politesse()
+    rythme = rythme or Rythme(5, sommeil=sommeil)
+
+    recherche = connexion.execute(
+        "SELECT latitude, longitude, rayon_km, ville FROM recherches WHERE id = ?", (recherche_id,)
+    ).fetchone()
+    cabinets = _a_traiter(connexion, recherche_id)
+    bilan.deja_traites = connexion.execute(
+        "SELECT COUNT(*) FROM selections WHERE recherche_id = ? AND siren IN (SELECT siren FROM sites)",
+        (recherche_id,)).fetchone()[0]
+    if not cabinets:
+        return bilan
+
+    async with nouveau_client(transport_api) as client_api, \
+            client_sites(USER_AGENT, transport_sites) as client_web:
+        # 1. OpenStreetMap : une seule requête pour toute la zone (marge de 1,5 km)
+        lieux = []
+        try:
+            lieux = await osm.lieux_de_la_zone(
+                client_api, recherche["latitude"], recherche["longitude"],
+                recherche["rayon_km"] + osm.DISTANCE_MAX_KM, sommeil=sommeil)
+        except osm.OverpassIndisponible as erreur:
+            bilan.avertissements.append(str(erreur))
+        bilan.lieux_osm = len(lieux)
+
+        etat_serper = {"cle": cle_serper}
+        limite = asyncio.Semaphore(paralleles)
+
+        async def traiter(cab):
+            async with limite:
+                statut, url, source, raison = await _un_cabinet(cab)
+            _enregistrer(connexion, cab["siren"], statut, url, source, raison)
+            ligne = bilan.categories[cab["categorie"]]
+            ligne.selectionnes += 1
+            if statut == TROUVE:
+                if source == SOURCE_OSM:
+                    ligne.osm += 1
+                else:
+                    ligne.serper += 1
+            elif statut == DOUTEUX:
+                ligne.douteux += 1
+            else:
+                ligne.non_trouves += 1
+
+        async def _un_cabinet(cab):
+            ville = cab["commune"] or recherche["ville"]
+            douteux = None
+            essayes = set()
+
+            lieu = osm.rapprocher(cab["nom"], cab["latitude"], cab["longitude"], lieux)
+            if lieu:
+                essayes.add(normaliser_domaine(lieu.url))
+                verdict = await verifier(client_web, politesse, lieu.url, cab["nom"], ville)
+                if verdict.statut == TROUVE:
+                    return TROUVE, verdict.url, SOURCE_OSM, verdict.raison
+                if verdict.statut == DOUTEUX:
+                    douteux = (verdict.url, SOURCE_OSM, verdict.raison)
+
+            if etat_serper["cle"]:
+                try:
+                    resultats = await serper.chercher(client_api, rythme, etat_serper["cle"], cab["nom"], ville)
+                    bilan.recherches_serper += 1
+                    serper.compter_recherche(connexion)
+                except ErreurRegistre as erreur:
+                    if etat_serper["cle"]:
+                        bilan.avertissements.append(f"{erreur} Moteur de recherche arrêté pour cette fois.")
+                    etat_serper["cle"] = None
+                    resultats = []
+                url = serper.choisir(cab["nom"], resultats)
+                if url and normaliser_domaine(url) not in essayes:
+                    verdict = await verifier(client_web, politesse, url, cab["nom"], ville)
+                    if verdict.statut == TROUVE:
+                        return TROUVE, verdict.url, SOURCE_SERPER, verdict.raison
+                    if verdict.statut == DOUTEUX and douteux is None:
+                        douteux = (verdict.url, SOURCE_SERPER, verdict.raison)
+
+            if douteux:
+                return (DOUTEUX, *douteux)
+            raison = "aucun site sur OpenStreetMap"
+            raison += " ni par le moteur de recherche" if cle_serper else " (pas de clé Serper)"
+            return NON_TROUVE, None, None, raison
+
+        await asyncio.gather(*(traiter(cab) for cab in cabinets))
+
+    bilan.duree = time.monotonic() - debut
+    return bilan

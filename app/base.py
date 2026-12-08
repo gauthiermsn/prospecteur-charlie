@@ -100,6 +100,34 @@ CREATE TABLE IF NOT EXISTS recherche_cabinets (
     PRIMARY KEY (recherche_id, siren)
 );
 
+-- Cabinets retenus pour la suite (sites, lecture…), par lots de 150
+CREATE TABLE IF NOT EXISTS selections (
+    recherche_id   INTEGER NOT NULL REFERENCES recherches(id) ON DELETE CASCADE,
+    siren          TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    rang           INTEGER NOT NULL,
+    score          INTEGER NOT NULL,
+    explication    TEXT NOT NULL,
+    selectionne_le TEXT NOT NULL,
+    PRIMARY KEY (recherche_id, siren)
+);
+
+-- Site web de chaque cabinet (un seul, le meilleur trouvé)
+CREATE TABLE IF NOT EXISTS sites (
+    siren        TEXT PRIMARY KEY REFERENCES cabinets(siren) ON DELETE CASCADE,
+    statut       TEXT NOT NULL,         -- trouvé, douteux, non trouvé
+    url          TEXT,
+    domaine      TEXT,
+    source       TEXT,                  -- OpenStreetMap ou moteur de recherche (Serper)
+    raison       TEXT,                  -- ce qui a été vérifié ou pourquoi c'est douteux
+    lu_le        TEXT NOT NULL
+);
+
+-- Recherches Serper consommées (quota de la clé du CGP)
+CREATE TABLE IF NOT EXISTS utilisation_serper (
+    mois       TEXT PRIMARY KEY,        -- AAAA-MM
+    recherches INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_etablissements_siren ON etablissements(siren);
 CREATE INDEX IF NOT EXISTS idx_dirigeants_siren ON dirigeants(siren);
 """

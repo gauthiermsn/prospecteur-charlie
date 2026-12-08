@@ -81,3 +81,21 @@ Détail par fichier :
     chaque ville géocodée, idée reprise de geocode_city dans
     sellbird/collectors/discover.py. Modifié : service de l'IGN (Géoplateforme)
     au lieu de Nominatim, cache dans la base SQLite du Prospecteur.
+  - app/sites/reseau.py (8 décembre 2026) : sécurité réseau reprise de
+    sellbird/public_http.py (PublicHTTPTransport, _public_address,
+    public_http_client) : adresses publiques seulement, chaque redirection
+    contrôlée, connexion à l'adresse vérifiée. Modifié : commentaires en
+    français, résolveur DNS et transport interne remplaçables pour les tests.
+  - app/sites/filtres.py (8 décembre 2026) : normalize_domain, is_junk et
+    JUNK_DOMAIN_PATTERNS, name_matches_domain de
+    sellbird/collectors/discover.py. Modifié : annuaires français (PagesJaunes,
+    societe.com, Pappers, Infogreffe, Doctrine…), sous-domaines *.notaires.fr
+    et *.avocat.fr acceptés, mots génériques et formes juridiques françaises.
+  - app/sites/osm.py (8 décembre 2026) : miroirs Overpass, délais, statuts à
+    réessayer et User-Agent de la classe OpenStreetMap de
+    sellbird/collectors/discover.py. Modifié : une seule requête par zone
+    (bureaux et agences avec un site), rapprochement par nom et distance.
+  - app/sites/serper.py (8 décembre 2026) : appel Serper de la classe Serper
+    de sellbird/collectors/discover.py (en-tête X-API-KEY, num ≤ 10).
+    Modifié : clé lue dans le coffre Windows ou SERPER_API_KEY, compteur de
+    recherches, choix du premier résultat qui n'est pas un annuaire.
