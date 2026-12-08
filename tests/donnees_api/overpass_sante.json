@@ -1,0 +1,17 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API (fictif)",
+  "elements": [
+    {"type": "node", "id": 11, "lat": 50.0, "lon": 3.0,
+     "tags": {"name": "Pharmacie Exemple Omega", "amenity": "pharmacy", "phone": "+33 3 20 00 11 22"}},
+    {"type": "node", "id": 12, "lat": 50.01, "lon": 3.0,
+     "tags": {"name": "Cabinet dentaire Exemple Sigma", "amenity": "dentist", "contact:phone": "06 00 00 00 01"}},
+    {"type": "way", "id": 13, "center": {"lat": 50.02, "lon": 3.0},
+     "tags": {"name": "Centre Exemple Kappa", "healthcare": "centre",
+              "website": "https://www.facebook.com/kappa", "phone": "03 20 00 33 44;03 20 00 33 45"}},
+    {"type": "node", "id": 14, "lat": 50.03, "lon": 3.0,
+     "tags": {"name": "Sans rien", "amenity": "doctors"}},
+    {"type": "node", "id": 15, "lat": 50.04, "lon": 3.0,
+     "tags": {"name": "Bureau Exemple Lambda", "office": "engineer", "website": "lambda-ingenierie.test"}}
+  ]
+}

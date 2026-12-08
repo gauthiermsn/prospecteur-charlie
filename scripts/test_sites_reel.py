@@ -61,23 +61,25 @@ async def principal(args):
             connexion.close()
 
     print(f"\n=== Sites web : {registre.lieu.nom}, rayon {args.rayon} km ===")
-    entete = f"{'Métier':<18}{'Sélect.':>8}{'OSM':>6}{'Serper':>8}{'Douteux':>9}{'Non trouvés':>13}{'TAUX':>7}"
+    entete = (f"{'Métier':<18}{'Sélect.':>8}{'OSM':>6}{'Serper':>8}{'Deviné':>8}{'Douteux':>9}"
+              f"{'Non trouvés':>13}{'TAUX':>7}")
     print(entete)
     print("-" * len(entete))
-    total = [0] * 5
+    total = [0] * 6
     for categorie in ORDRE:
         if categorie not in sites.categories:
             continue
         c = sites.categories[categorie]
-        valeurs = (c.selectionnes, c.osm, c.serper, c.douteux, c.non_trouves)
+        valeurs = (c.selectionnes, c.osm, c.serper, c.devines, c.douteux, c.non_trouves)
         total = [a + b for a, b in zip(total, valeurs)]
-        print(f"{categorie:<18}{c.selectionnes:>8}{c.osm:>6}{c.serper:>8}{c.douteux:>9}"
-              f"{c.non_trouves:>13}{pourcent(c.osm + c.serper, c.selectionnes):>7}")
+        print(f"{categorie:<18}{c.selectionnes:>8}{c.osm:>6}{c.serper:>8}{c.devines:>8}{c.douteux:>9}"
+              f"{c.non_trouves:>13}{pourcent(c.osm + c.serper + c.devines, c.selectionnes):>7}")
     print("-" * len(entete))
-    print(f"{'Total':<18}{total[0]:>8}{total[1]:>6}{total[2]:>8}{total[3]:>9}{total[4]:>13}"
-          f"{pourcent(total[1] + total[2], total[0]):>7}")
+    print(f"{'Total':<18}{total[0]:>8}{total[1]:>6}{total[2]:>8}{total[3]:>8}{total[4]:>9}{total[5]:>13}"
+          f"{pourcent(total[1] + total[2] + total[3], total[0]):>7}")
     print("\nTAUX = sites trouvés et vérifiés (nom ou ville sur la page) / cabinets sélectionnés.")
-    print(f"Lieux OpenStreetMap avec un site dans la zone : {sites.lieux_osm}")
+    print(f"Lieux OpenStreetMap (site ou téléphone) dans la zone : {sites.lieux_osm}")
+    print(f"Téléphones fixes repris d'OpenStreetMap : {sites.telephones_osm}")
     print(f"Recherches Serper utilisées : {sites.recherches_serper}")
     print(f"Temps : registre {t_registre:.0f} s · sélection {t_selection:.1f} s · sites {sites.duree:.0f} s")
     for avertissement in registre.avertissements + sites.avertissements:

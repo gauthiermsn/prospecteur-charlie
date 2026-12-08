@@ -1,0 +1,31 @@
+# Questions pour demain (nuit du 8 décembre 2026)
+
+Chaque fois qu'une décision n'était pas claire, j'ai pris l'option la plus prudente
+et je l'ai notée ici, avec les autres options. Rien n'est définitif : dis-moi ce qui
+ne te va pas.
+
+## Lot A : OpenStreetMap, LinkedIn, domaine deviné
+
+1. **Portables trouvés dans OpenStreetMap.** J'ai choisi de ne garder QUE les fixes
+   (un 06/07 dans OSM peut être le portable personnel d'un praticien, et l'étape 4 dit
+   « portable gardé seulement s'il est publié sur le site du cabinet »).
+   Autres options : garder les portables OSM avec l'étiquette « mobile (OpenStreetMap) ».
+2. **Lien LinkedIn : qui est cherché ?** Les décideurs lus sur le site (2 au plus) ;
+   si le site n'en donne pas, les dirigeants du registre, SAUF ceux qui ont demandé
+   que leurs données ne soient pas diffusées (« protégés »).
+   Autres options : seulement les décideurs du site ; ou aussi les dirigeants du
+   registre quand le site en donne déjà.
+   À faire confirmer par un juriste : stocker l'adresse d'un profil LinkedIn est une
+   donnée personnelle (source et date gardées, suppression possible avec le cabinet).
+3. **Quand chercher LinkedIn ?** Après la lecture des sites, dans la même recherche
+   (étape 7), et seulement si une clé Serper existe. Cela consomme 1 recherche Serper
+   par personne (2 au plus par cabinet), en plus de la recherche du site.
+   Autre option : un bouton « chercher LinkedIn » sur la fiche, à la demande (moins de
+   quota consommé).
+4. **Domaine deviné, activé par défaut.** Gratuit, 4 essais au plus par cabinet, sur des
+   domaines .fr/.com qui ne sont peut-être pas ceux du cabinet (on lit leur robots.txt
+   puis leur page d'accueil, poliment). Gardé seulement si le NOM COMPLET du cabinet est
+   sur la page. Autres options : désactivé par défaut, réglable dans Réglages.
+5. **Mots ajoutés aux mots « génériques »** (ne servent plus à reconnaître un cabinet) :
+   monsieur, madame, docteur, pharmacie, officine, dentaire, médical, santé, ingénierie,
+   bureau. Cela évite qu'une « Pharmacie X » soit confondue avec une « Pharmacie Y ».

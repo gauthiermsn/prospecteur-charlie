@@ -2,8 +2,10 @@
 
 Adapté de Sellbird (sellbird/collectors/discover.py, classe OpenStreetMap :
 miroirs Overpass, délai de garde, statuts à réessayer, User-Agent honnête).
-Modifié le 8 décembre 2026 : une seule requête par zone (bureaux et agences
-qui ont un site), rapprochement par nom et distance, messages en français.
+Modifié le 8 décembre 2026 : une seule requête par zone, rapprochement par nom
+et distance, messages en français. Lot A : tous les métiers (bureaux, agences
+immobilières, pharmacies, médecins, dentistes, santé) et lieux sans site gardés
+pour leur téléphone.
 
 Règles d'usage d'Overpass : peu de requêtes, jamais en parallèle, un
 User-Agent qui dit qui on est, et on patiente quand le serveur est chargé.
@@ -16,6 +18,7 @@ import httpx
 
 from app.registre.client import USER_AGENT, delai_retry_after
 from app.registre.entreprises import distance_km
+from app.lecture.coordonnees import normaliser_numero
 from app.sites.filtres import normaliser_url, raison_refus, similarite_noms
 
 MIROIRS = (
@@ -37,44 +40,69 @@ class OverpassIndisponible(RuntimeError):
     pass
 
 
+# Ce qu'on cherche dans OpenStreetMap. office=* couvre aussi office=engineer (ingénierie),
+# office=notary, office=lawyer, office=accountant, office=financial_advisor…
+FILTRES = (
+    '["office"]',
+    '["shop"="estate_agent"]',
+    '["amenity"="pharmacy"]',
+    '["amenity"="doctors"]',
+    '["amenity"="dentist"]',
+    '["healthcare"]',
+)
+CLES_UTILES = ("website", "contact:website", "phone", "contact:phone")
+LIEN_OSM = "https://www.openstreetmap.org/{}"
+
+
 @dataclass
 class LieuOSM:
     nom: str
-    url: str
+    url: str | None          # None : lieu sans site (ou lien refusé : annuaire, réseau social)
     latitude: float
     longitude: float
-    osm_id: str
+    osm_id: str              # « node/123 »
+    telephone: str | None = None   # « 03 20 00 00 00 »
+
+    @property
+    def lien(self) -> str:
+        return LIEN_OSM.format(self.osm_id)
 
 
 def requete_overpass(lat: float, lon: float, rayon_km: float) -> str:
-    """Bureaux (office=*) et agences immobilières (shop=estate_agent) avec un site."""
+    """Tous les lieux des métiers visés qui ont un nom et un site OU un téléphone."""
     autour = f"(around:{int(rayon_km * 1000)},{lat:.6f},{lon:.6f})"
     clauses = "".join(
         f'nwr{filtre}["name"]["{cle}"]{autour};'
-        for filtre in ('["office"]', '["shop"="estate_agent"]')
-        for cle in ("website", "contact:website")
+        for filtre in FILTRES
+        for cle in CLES_UTILES
     )
     return f"[out:json][timeout:{DELAI_SERVEUR}];({clauses});out tags center;"
 
 
 def lire_elements(donnees: dict) -> list[LieuOSM]:
-    lieux = []
+    lieux, vus = [], set()
     for el in donnees.get("elements") or []:
         tags = el.get("tags") or {}
-        url = normaliser_url(tags.get("website") or tags.get("contact:website") or "")
+        osm_id = f"{el.get('type')}/{el.get('id')}"
         lat = el.get("lat", (el.get("center") or {}).get("lat"))
         lon = el.get("lon", (el.get("center") or {}).get("lon"))
-        if not url or lat is None or lon is None or not tags.get("name"):
+        if lat is None or lon is None or not tags.get("name") or osm_id in vus:
             continue
-        if raison_refus(url):
-            continue  # un lien Facebook ou d'annuaire n'est pas un site de cabinet
-        lieux.append(LieuOSM(tags["name"], url, float(lat), float(lon), f"{el.get('type')}/{el.get('id')}"))
+        url = normaliser_url(tags.get("website") or tags.get("contact:website") or "") or None
+        if url and raison_refus(url):
+            url = None  # un lien Facebook ou d'annuaire n'est pas un site de cabinet
+        brut = (tags.get("phone") or tags.get("contact:phone") or "").split(";")[0]
+        telephone = normaliser_numero(brut)
+        if not url and not telephone:
+            continue
+        vus.add(osm_id)
+        lieux.append(LieuOSM(tags["name"], url, float(lat), float(lon), osm_id, telephone))
     return lieux
 
 
 async def lieux_de_la_zone(client: httpx.AsyncClient, lat: float, lon: float, rayon_km: float,
                            sommeil=asyncio.sleep) -> list[LieuOSM]:
-    """Tous les lieux de la zone qui ont un site. Lève OverpassIndisponible si aucun miroir ne répond."""
+    """Tous les lieux de la zone qui ont un site ou un téléphone. Lève OverpassIndisponible si aucun miroir ne répond."""
     corps = {"data": requete_overpass(lat, lon, rayon_km)}
     entetes = {"User-Agent": USER_AGENT}
     essai = 0

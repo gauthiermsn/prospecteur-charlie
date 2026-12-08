@@ -64,7 +64,7 @@ async def principal(args):
             connexion.close()
 
     print(f"\n{registre.nb_trouves} cabinets au registre, {len(lot)} sélectionnés, "
-          f"{sum(c.osm + c.serper for c in sites.categories.values())} sites trouvés.")
+          f"{sum(c.osm + c.serper + c.devines for c in sites.categories.values())} sites trouvés.")
     print(f"\n=== Lecture des sites : {registre.lieu.nom}, rayon {args.rayon} km ===")
     entete = f"{'Métier':<18}{'À lire':>7}" + "".join(f"{t:>10}" for t, _ in COLONNES)
     print(entete)

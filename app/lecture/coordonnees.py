@@ -248,6 +248,17 @@ def type_de_numero(numero: str) -> str:
     return MOBILE if numero[:2] in ("06", "07") else SPECIAL if numero[:2] == "08" else FIXE
 
 
+def normaliser_numero(brut: str) -> str | None:
+    """« +33 (0)3 20 11 22 33 », « 03.20.11.22.33 » → « 03 20 11 22 33 » ; None si ce n'est pas un numéro français."""
+    chiffres = re.sub(r"\D", "", brut or "")
+    if (brut or "").strip().startswith(("+", "00")):  # +33 3…, 0033 3…, +33 (0)6… → 03…, 06…
+        reste = chiffres.removeprefix("00").removeprefix("33")
+        chiffres = "0" + reste.removeprefix("0")
+    if len(chiffres) != 10 or not chiffres.startswith("0") or chiffres[1] == "0":
+        return None
+    return _format_tel(chiffres)
+
+
 def telephones_de_la_page(html: str) -> list[str]:
     """Numéros français (liens tel: compris), au format « 03 20 00 00 00 ». Les fax sont ignorés."""
     trouves: list[str] = []
@@ -255,15 +266,8 @@ def telephones_de_la_page(html: str) -> list[str]:
     def ajouter(brut: str, avant: str = ""):
         if _FAX.search(avant[-25:]):
             return
-        chiffres = re.sub(r"\D", "", brut)
-        international = brut.strip().startswith(("+", "00"))
-        if international:  # +33 3…, 0033 3…, +33 (0)6… → 03…, 06…
-            reste = chiffres.removeprefix("00").removeprefix("33")
-            chiffres = "0" + reste.removeprefix("0")
-        if len(chiffres) != 10 or not chiffres.startswith("0") or chiffres[1] == "0":
-            return
-        numero = _format_tel(chiffres)
-        if numero not in trouves:
+        numero = normaliser_numero(brut)
+        if numero and numero not in trouves:
             trouves.append(numero)
 
     html = html or ""

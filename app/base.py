@@ -177,8 +177,9 @@ CREATE TABLE IF NOT EXISTS telephones (
     siren      TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
     numero     TEXT NOT NULL,           -- « 03 20 00 00 00 »
     type       TEXT NOT NULL,           -- fixe, mobile, numéro spécial
-    source_url TEXT NOT NULL,
+    source_url TEXT NOT NULL,           -- page du site, ou objet OpenStreetMap
     lu_le      TEXT NOT NULL,
+    source     TEXT NOT NULL DEFAULT 'site',   -- site ou OpenStreetMap
     PRIMARY KEY (siren, numero)
 );
 
@@ -212,6 +213,18 @@ CREATE TABLE IF NOT EXISTS specialites (
     PRIMARY KEY (siren, specialite)
 );
 
+-- Lot A : lien vers le profil LinkedIn d'un décideur, trouvé par Serper.
+-- On ne garde QUE l'adresse : la page n'est jamais ouverte ni lue.
+CREATE TABLE IF NOT EXISTS liens_linkedin (
+    siren      TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    prenom     TEXT NOT NULL,
+    nom        TEXT NOT NULL,
+    url        TEXT,                    -- NULL : cherché, rien de sûr
+    source     TEXT NOT NULL,
+    lu_le      TEXT NOT NULL,
+    PRIMARY KEY (siren, prenom, nom)
+);
+
 -- Recherches Serper consommées (quota de la clé du CGP)
 CREATE TABLE IF NOT EXISTS utilisation_serper (
     mois       TEXT PRIMARY KEY,        -- AAAA-MM
@@ -223,6 +236,20 @@ CREATE INDEX IF NOT EXISTS idx_dirigeants_siren ON dirigeants(siren);
 """
 
 
+# Colonnes ajoutées après coup : une base déjà créée les reçoit à l'ouverture.
+COLONNES_AJOUTEES = (
+    ("telephones", "source", "TEXT NOT NULL DEFAULT 'site'"),
+)
+
+
+def _mettre_a_niveau(connexion: sqlite3.Connection) -> None:
+    for table, colonne, definition in COLONNES_AJOUTEES:
+        existantes = {r[1] for r in connexion.execute(f"PRAGMA table_info({table})")}
+        if colonne not in existantes:
+            connexion.execute(f"ALTER TABLE {table} ADD COLUMN {colonne} {definition}")
+    connexion.commit()
+
+
 def ouvrir_base(chemin: Path | str | None = None) -> sqlite3.Connection:
     """Ouvre (ou crée) la base. Par défaut : donnees/prospecteur.sqlite."""
     chemin = Path(chemin) if chemin else CHEMIN_PAR_DEFAUT
@@ -231,4 +258,5 @@ def ouvrir_base(chemin: Path | str | None = None) -> sqlite3.Connection:
     connexion.row_factory = sqlite3.Row
     connexion.execute("PRAGMA foreign_keys = ON")
     connexion.executescript(SCHEMA)
+    _mettre_a_niveau(connexion)
     return connexion

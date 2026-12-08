@@ -1,8 +1,11 @@
 """Trouver le site web des cabinets sélectionnés d'une recherche.
 
 1. Une requête OpenStreetMap pour toute la zone, puis rapprochement nom + distance.
+   Un lieu OSM sans site donne au moins son téléphone (fixe seulement).
 2. Si rien de sûr et qu'une clé Serper existe : « nom du cabinet + ville ».
-3. Chaque site candidat est vérifié (robots.txt, page d'accueil, nom ou ville).
+3. Sinon, gratuit : quelques noms de domaine devinés (etude-dupont.fr…), gardés
+   seulement si le nom complet du cabinet est sur la page.
+4. Chaque site candidat est vérifié (robots.txt, page d'accueil, nom ou ville).
 Les cabinets déjà traités ne sont pas refaits. 8 cabinets en parallèle, mais
 toujours 1 à 2 s entre deux pages d'un même site.
 """
@@ -17,7 +20,8 @@ from datetime import datetime
 import httpx
 
 from app.registre.client import USER_AGENT, ErreurRegistre, Rythme, nouveau_client
-from app.sites import osm, serper
+from app.lecture.coordonnees import FIXE, type_de_numero
+from app.sites import domaines, osm, serper
 from app.sites.filtres import normaliser_domaine
 from app.sites.reseau import client_sites
 from app.sites.verification import DOUTEUX, TROUVE, Politesse, verifier
@@ -25,6 +29,7 @@ from app.sites.verification import DOUTEUX, TROUVE, Politesse, verifier
 PARALLELES = 8
 SOURCE_OSM = "OpenStreetMap"
 SOURCE_SERPER = "moteur de recherche (Serper)"
+SOURCE_DEVINE = "nom de domaine deviné puis vérifié"
 NON_TROUVE = "non trouvé"
 _PAS_DE_CLE = object()  # valeur par défaut : lire la clé dans le coffre
 
@@ -34,12 +39,13 @@ class BilanSites:
     selectionnes: int = 0
     osm: int = 0
     serper: int = 0
+    devines: int = 0
     douteux: int = 0
     non_trouves: int = 0
 
     @property
     def taux(self) -> float:
-        return (self.osm + self.serper) / self.selectionnes if self.selectionnes else 0.0
+        return (self.osm + self.serper + self.devines) / self.selectionnes if self.selectionnes else 0.0
 
 
 @dataclass
@@ -47,6 +53,7 @@ class Bilan:
     categories: dict[str, BilanSites] = field(default_factory=lambda: defaultdict(BilanSites))
     lieux_osm: int = 0
     recherches_serper: int = 0
+    telephones_osm: int = 0
     deja_traites: int = 0
     avertissements: list[str] = field(default_factory=list)
     duree: float = 0.0
@@ -64,6 +71,19 @@ def _a_traiter(connexion: sqlite3.Connection, recherche_id: int) -> list[sqlite3
     ).fetchall()
 
 
+def _telephone_osm(connexion, siren, lieu: osm.LieuOSM) -> bool:
+    """Le téléphone d'un lieu OSM rapproché. Fixes seulement : un portable n'est gardé
+    que s'il est publié sur le site du cabinet (décision de l'étape 4)."""
+    if not lieu.telephone or type_de_numero(lieu.telephone) != FIXE:
+        return False
+    curseur = connexion.execute(
+        "INSERT OR IGNORE INTO telephones (siren, numero, type, source_url, lu_le, source) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (siren, lieu.telephone, FIXE, lieu.lien, datetime.now().isoformat(timespec="seconds"), SOURCE_OSM))
+    connexion.commit()
+    return curseur.rowcount > 0
+
+
 def _enregistrer(connexion, siren, statut, url, source, raison):
     connexion.execute(
         "INSERT OR IGNORE INTO sites VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -74,7 +94,7 @@ def _enregistrer(connexion, siren, statut, url, source, raison):
 
 
 async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
-                         cle_serper=_PAS_DE_CLE, paralleles: int = PARALLELES,
+                         cle_serper=_PAS_DE_CLE, paralleles: int = PARALLELES, deviner: bool = True,
                          transport_api: httpx.AsyncBaseTransport | None = None,
                          transport_sites: httpx.AsyncBaseTransport | None = None,
                          politesse: Politesse | None = None, rythme: Rythme | None = None,
@@ -121,6 +141,8 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
             if statut == TROUVE:
                 if source == SOURCE_OSM:
                     ligne.osm += 1
+                elif source == SOURCE_DEVINE:
+                    ligne.devines += 1
                 else:
                     ligne.serper += 1
             elif statut == DOUTEUX:
@@ -134,7 +156,9 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
             essayes = set()
 
             lieu = osm.rapprocher(cab["nom"], cab["latitude"], cab["longitude"], lieux)
-            if lieu:
+            if lieu and _telephone_osm(connexion, cab["siren"], lieu):
+                bilan.telephones_osm += 1
+            if lieu and lieu.url:
                 essayes.add(normaliser_domaine(lieu.url))
                 verdict = await verifier(client_web, politesse, lieu.url, cab["nom"], ville)
                 if verdict.statut == TROUVE:
@@ -160,10 +184,21 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
                     if verdict.statut == DOUTEUX and douteux is None:
                         douteux = (verdict.url, SOURCE_SERPER, verdict.raison)
 
+            if deviner:
+                for candidat in domaines.candidats(cab["nom"], cab["categorie"]):
+                    if normaliser_domaine(candidat) in essayes:
+                        continue
+                    essayes.add(normaliser_domaine(candidat))
+                    verdict = await verifier(client_web, politesse, candidat, cab["nom"], ville, exigeant=True)
+                    if verdict.statut == TROUVE:
+                        return TROUVE, verdict.url, SOURCE_DEVINE, verdict.raison
+
             if douteux:
                 return (DOUTEUX, *douteux)
             raison = "aucun site sur OpenStreetMap"
             raison += " ni par le moteur de recherche" if cle_serper else " (pas de clé Serper)"
+            if deviner:
+                raison += ", aucun nom de domaine deviné confirmé"
             return NON_TROUVE, None, None, raison
 
         await asyncio.gather(*(traiter(cab) for cab in cabinets))

@@ -123,6 +123,8 @@ finances financement courtage courtier courtiers credit credits pret prets gesti
 patrimonial services service partenaires partners consulting transaction transactions maitre
 de du des la le les et en au aux sur pour par d l a the and of
 nord lille paris lyon marseille region regional international
+monsieur madame mademoiselle docteur pharmacie pharmacies officine dentaire dentaires
+medical medicale medicaux sante ingenierie bureau
 """.split())
 
 

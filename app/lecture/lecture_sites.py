@@ -154,8 +154,13 @@ def _enregistrer(connexion, cab, statut, url, pages, demandees, lecture: Lecture
                extrait, lu_le) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?)""",
             (cab["siren"], p.prenom, p.nom, p.titre, p.rang, int(p.confirme_registre), p.source_url, p.extrait, lu_le))
     for numero, type_, source in lecture.telephones:
-        connexion.execute("INSERT OR IGNORE INTO telephones VALUES (?, ?, ?, ?, ?)",
-                          (cab["siren"], numero, type_, source, lu_le))
+        # Publié sur le site : il remplace la même ligne venue d'OpenStreetMap.
+        connexion.execute(
+            """INSERT INTO telephones (siren, numero, type, source_url, lu_le, source)
+               VALUES (?, ?, ?, ?, ?, 'site')
+               ON CONFLICT(siren, numero) DO UPDATE SET type = excluded.type,
+                   source_url = excluded.source_url, lu_le = excluded.lu_le, source = 'site'""",
+            (cab["siren"], numero, type_, source, lu_le))
     for e in lecture.emails:
         if e.statut != GENERALE and e.personne not in decideurs:
             continue  # adresse d'un salarié ou sans propriétaire : pas utile, pas gardée

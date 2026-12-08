@@ -44,9 +44,14 @@ def compter_recherche(connexion: sqlite3.Connection) -> None:
 async def chercher(client: httpx.AsyncClient, rythme: Rythme, cle: str, nom: str,
                    ville: str) -> list[tuple[str, str]]:
     """Résultats (url, titre) pour « nom du cabinet + ville »."""
+    return await rechercher(client, rythme, cle, f"{nom} {ville}")
+
+
+async def rechercher(client: httpx.AsyncClient, rythme: Rythme, cle: str, requete: str) -> list[tuple[str, str]]:
+    """Résultats (url, titre) d'une recherche Serper. Le compteur est tenu par l'appelant."""
     reponse = await obtenir_post(
         client, rythme, URL_SERPER,
-        {"q": f"{nom} {ville}", "gl": "fr", "hl": "fr", "num": 10},
+        {"q": requete, "gl": "fr", "hl": "fr", "num": 10},
         {"X-API-KEY": cle}, "Le moteur de recherche",
     )
     if reponse.status_code in (401, 403):

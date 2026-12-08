@@ -57,7 +57,8 @@ Repris et adapté (recherche, lecture de sites, personnes, e-mails) :
 
 Retiré :
   - Écriture et envoi de mails, relances, gestion des réponses, chauffe de
-    boîte mail, LinkedIn, SMS, réseaux sociaux, veille de marque, webhooks.
+    boîte mail, automatisation LinkedIn (seul un lien vers le profil est
+    gardé), SMS, réseaux sociaux, veille de marque, webhooks.
   - Toute connexion à une IA (Claude, Codex) et tout abonnement IA.
 
 Ajouté :
@@ -126,3 +127,9 @@ Détail par fichier :
     écrits pour le Prospecteur (signaux CGP et clients directs, spécialités,
     taille de l'équipe, présentation recopiée, SIREN sur le site), sur le
     modèle de lecture polie de ProfileCollector (sellbird/collectors/profile.py).
+  - app/sites/osm.py, Lot A (8 décembre 2026) : la requête couvre aussi les
+    pharmacies, médecins, dentistes et lieux de santé ; lieux sans site gardés
+    pour leur téléphone.
+  - app/sites/domaines.py et app/sites/linkedin.py (8 décembre 2026) : écrits
+    pour le Prospecteur ; la recherche passe par l'appel Serper repris de
+    Sellbird (voir app/sites/serper.py).

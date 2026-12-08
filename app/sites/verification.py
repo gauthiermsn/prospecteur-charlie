@@ -57,8 +57,12 @@ def texte_de_page(html: str) -> str:
 
 
 async def verifier(client: httpx.AsyncClient, politesse: Politesse, url: str,
-                   nom: str, ville: str | None) -> Verdict:
-    """Lit robots.txt puis la page d'accueil et décide : trouvé, douteux ou refusé."""
+                   nom: str, ville: str | None, exigeant: bool = False) -> Verdict:
+    """Lit robots.txt puis la page d'accueil et décide : trouvé, douteux ou refusé.
+
+    exigeant=True (domaine deviné par nous) : tous les mots distinctifs du nom
+    doivent être sur la page ; la ville ou le nom dans l'adresse ne suffisent pas.
+    """
     domaine = normaliser_domaine(url)
 
     # 1. robots.txt : s'il interdit la page d'accueil à notre programme, on ne la lit pas.
@@ -98,6 +102,11 @@ async def verifier(client: httpx.AsyncClient, politesse: Politesse, url: str,
     # 3. Le nom du cabinet ou sa ville apparaît-il ?
     texte = texte_de_page(page.content[:TAILLE_MAX_PAGE].decode(page.encoding or "utf-8", "replace"))
     mots = re.findall(r"[a-z0-9]+", texte)
+    if exigeant:
+        attendus = mots_distinctifs(nom)
+        if attendus and attendus <= set(mots):
+            return Verdict(TROUVE, finale, f"nom complet du cabinet sur la page ({', '.join(sorted(attendus))})")
+        return Verdict(DOUTEUX, finale, "le nom complet du cabinet n'est pas sur la page")
     presents = {m for m in mots_distinctifs(nom) if len(m) >= 4} & set(mots)
     if presents:
         return Verdict(TROUVE, finale, f"nom du cabinet sur la page ({', '.join(sorted(presents))})")

@@ -24,7 +24,7 @@ On reprend TOUT jusqu'à la vérification des e-mails, avec la même qualité, e
 - sellbird/integrations/email_finder.py : adresses publiées (y compris masquées), déduction du format, vérification (Reoon), statuts vérifié / risqué / deviné / invalide, adresses générales (contact@, accueil@).
 - La sécurité réseau de Sellbird (adresses publiques seulement, contrôle des redirections), les délais entre requêtes et le respect de robots.txt.
 - (Abandonné le 8/12/2026 : la note de pertinence de sellbird/fit.py et scout.py n'est plus reprise, remplacée par la fiche de contexte.)
-On RETIRE : écriture et envoi de mails, relances, gestion des réponses, chauffe de boîte mail, LinkedIn, SMS, réseaux sociaux, veille de marque, webhooks, connexion à Claude ou Codex (brain.py, writer, handler, sender, trainer, humanize, offer), et toute dépendance à un abonnement IA.
+On RETIRE : écriture et envoi de mails, relances, gestion des réponses, chauffe de boîte mail, automatisation LinkedIn (LinkedIn : lien vers le profil autorisé ; lecture des profils et messages interdits), SMS, réseaux sociaux, veille de marque, webhooks, connexion à Claude ou Codex (brain.py, writer, handler, sender, trainer, humanize, offer), et toute dépendance à un abonnement IA.
 
 ## Ce qu'on ajoute pour la France et les CGP
 - Source principale des cabinets : l'API Recherche d'entreprises de l'État (recherche-entreprises.api.gouv.fr), gratuite et sans clé : recherche par code NAF (69.10Z activités juridiques, 69.20Z activités comptables, 68.31Z agences immobilières, 66.19B intermédiaires en crédit…), autour d'un point GPS dans un rayon (50 km maximum), avec les dirigeants officiels. Respecter ses limites de requêtes.
@@ -161,4 +161,13 @@ Décisions de l'étape 4 (8 décembre 2026) :
 - tests/test_lecture.py (banc, politesse, relance, minimisation, cas unitaires) ; annuaires de santé ajoutés à tests/test_sites.py.
 - scripts/test_lecture_reel.py <ville> <rayon> [--metiers …] [--max 150] [--details] : test réel, base temporaire, à lancer seulement sur demande.
 - Limites connues : les 69.10 « inconnu » ne sont pas sélectionnés, donc pas encore lus (la reclassification est prête, il faudra décider quand les lire) ; les signaux et spécialités sont des mots-clés (un mot présent dans un menu ou une phrase générale compte) ; la taille d'équipe n'est trouvée que si le site la dit en chiffres ou nomme au moins 3 personnes.
-Prochaine étape : l'étape 5 (vérification des e-mails, Reoon en option).
+
+Nuit du 8 au 9 décembre 2026 : consigne de nuit (toutes les étapes enchaînées sans validation, exception d'une nuit). Plans dans docs/plans/, choix prudents à valider dans docs/QUESTIONS-DEMAIN.md, bilan dans docs/RAPPORT-NUIT.md.
+
+Lot A (OpenStreetMap pour tous les métiers, LinkedIn, domaine deviné) fait :
+- LinkedIn : lien vers le profil autorisé ; lecture des profils et messages interdits. On ne stocke que l'URL (table liens_linkedin, source Serper, date) ; la page n'est jamais ouverte.
+- app/sites/osm.py : bureaux (office=*, dont engineer), agences immobilières, pharmacies, médecins, dentistes, healthcare=* ; lieux sans site gardés s'ils ont un téléphone. Téléphone fixe d'OSM enregistré (source « OpenStreetMap », lien vers l'objet OSM, date) ; portables OSM ignorés. Un numéro aussi publié sur le site prend la source « site ».
+- app/sites/domaines.py : 4 domaines devinés au plus (etude-dupont.fr…), après OSM et Serper ; gardé seulement si TOUS les mots distinctifs du nom sont sur la page (verifier(exigeant=True)). Source « nom de domaine deviné puis vérifié ».
+- app/sites/linkedin.py : chercher_linkedin() avec clé Serper seulement ; décideurs du site, sinon dirigeants du registre non protégés ; 2 par cabinet ; lien gardé si linkedin.com/in/ et prénom + nom dans le titre ; compté dans utilisation_serper ; relance sans nouvelle recherche. Sera appelé par la recherche en arrière-plan (étape 7).
+- app/base.py : colonne telephones.source (mise à niveau automatique des bases existantes : COLONNES_AJOUTEES), table liens_linkedin.
+- tests/test_lot_a.py, tests/donnees_api/overpass_sante.json et serper_linkedin.json.
