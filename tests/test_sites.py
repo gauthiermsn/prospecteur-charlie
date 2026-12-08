@@ -167,6 +167,28 @@ def test_cle_serper_jamais_obligatoire(monkeypatch):
     assert serper.lire_cle() == "cle-de-test"
 
 
+@pytest.mark.parametrize("reponse", [
+    httpx.Response(200, headers={"content-type": "text/html"}, text="<html><p>Error: runtime error</p></html>"),
+    httpx.Response(200, json={"elements": [], "remark": "runtime error: Query timed out"}),
+])
+def test_overpass_page_d_erreur_passe_au_miroir_suivant(reponse):
+    appels = []
+
+    def repondre(requete):
+        appels.append(requete.url.host)
+        return reponse if len(appels) == 1 else httpx.Response(200, json=charger("overpass_zone.json"))
+
+    temps = FauxTemps()
+
+    async def lire():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(repondre)) as client:
+            return await osm.lieux_de_la_zone(client, 50.0, 3.0, 11.5, temps.sommeil)
+
+    lieux = asyncio.run(lire())
+    assert len(appels) == 2 and appels[0] != appels[1] and lieux
+    assert temps.sommeils == [5.0]
+
+
 def test_requete_overpass_une_seule_pour_la_zone():
     texte = osm.requete_overpass(50.0, 3.0, 11.5)
     assert "around:11500,50.000000,3.000000" in texte
@@ -337,7 +359,7 @@ def test_overpass_indisponible_ne_bloque_pas(base):
     r = preparer_zone(base)
     api = FausseAPI(overpass_statut=504)
     bilan, temps = lancer(base, r, api)
-    assert api.appels_overpass == 4  # 2 miroirs × 2 tours
+    assert api.appels_overpass == 6  # 2 miroirs × 3 tours
     assert any("OpenStreetMap" in a for a in bilan.avertissements)
     assert base.execute("SELECT url FROM sites WHERE siren = '900000102'").fetchone()[0] == \
         "https://www.gamma-avocats.test/"  # le moteur prend le relais

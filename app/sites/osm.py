@@ -25,8 +25,8 @@ MIROIRS = (
 STATUTS_A_REESSAYER = frozenset({429, 500, 502, 503, 504})
 DELAI_SERVEUR = 90  # secondes accordées à Overpass pour calculer
 DELAI_HTTP = httpx.Timeout(connect=10.0, read=120.0, write=10.0, pool=10.0)
-TOURS = 2           # passages sur la liste des miroirs
-ATTENTE = 5.0       # secondes entre deux essais
+TOURS = 3           # passages sur la liste des miroirs
+ATTENTE = 5.0       # secondes avant le 2e essai, puis doublées à chaque essai (demandé par Overpass)
 
 # Rapprochement : nom assez proche ET point assez près de l'établissement
 SIMILARITE_MIN = 0.5
@@ -77,12 +77,12 @@ async def lieux_de_la_zone(client: httpx.AsyncClient, lat: float, lon: float, ra
     """Tous les lieux de la zone qui ont un site. Lève OverpassIndisponible si aucun miroir ne répond."""
     corps = {"data": requete_overpass(lat, lon, rayon_km)}
     entetes = {"User-Agent": USER_AGENT}
-    premier = True
+    essai = 0
     for _ in range(TOURS):
         for miroir in MIROIRS:
-            if not premier:
-                await sommeil(ATTENTE)
-            premier = False
+            if essai:
+                await sommeil(ATTENTE * 2 ** (essai - 1))
+            essai += 1
             try:
                 reponse = await client.post(miroir, data=corps, headers=entetes, timeout=DELAI_HTTP)
             except httpx.HTTPError:
@@ -93,10 +93,27 @@ async def lieux_de_la_zone(client: httpx.AsyncClient, lat: float, lon: float, ra
                 continue
             if reponse.status_code != 200:
                 raise OverpassIndisponible(f"OpenStreetMap a refusé la demande (erreur {reponse.status_code}).")
-            return lire_elements(reponse.json())
+            donnees = lire_json(reponse)
+            if donnees is None:
+                continue  # page d'erreur ou calcul interrompu : on essaie ailleurs
+            return lire_elements(donnees)
     raise OverpassIndisponible(
         "OpenStreetMap (service bénévole) est surchargé en ce moment : sites cherchés sans lui."
     )
+
+
+def lire_json(reponse: httpx.Response) -> dict | None:
+    """Le JSON d'Overpass, ou None si le serveur a renvoyé une page d'erreur
+    (certains miroirs répondent 200 avec du HTML) ou un calcul interrompu."""
+    try:
+        donnees = reponse.json()
+    except ValueError:
+        return None
+    if not isinstance(donnees, dict) or "elements" not in donnees:
+        return None
+    if "error" in str(donnees.get("remark", "")).lower():
+        return None
+    return donnees
 
 
 def rapprocher(nom: str, lat: float, lon: float, lieux: list[LieuOSM]) -> LieuOSM | None:

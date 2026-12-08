@@ -118,4 +118,8 @@ Décisions du 8 décembre 2026, après le test réel :
 - tests/test_sites.py, tests/sites_fictifs/, tests/donnees_api/overpass_* et serper_* : sans réseau.
 - scripts/test_sites_reel.py <ville> <rayon> [--metiers …] [--max 150] [--details] : test réel, base temporaire effacée à la fin.
 - Dépendance ajoutée : keyring.
+- Test réel Lille 10 km (8/12/2026), sans Serper : 150 sélectionnés, 10 sites trouvés (7 %), 3 douteux, 137 non trouvés ; notaires 0/26, avocats 0/32, experts-comptables 4/49, agents immobiliers 6/39. Sites en 69 s.
+  Cause : OpenStreetMap ne connaît presque pas ces cabinets (558 lieux avec un site dans la zone, dont 5 notaires et 2 avocats). Le rapprochement par nom n'est pas en cause. Serper sera nécessaire pour un vrai taux.
+  Overpass : overpass-api.de souvent saturé (502) ; les miroirs kumi.systems et private.coffee renvoient 200 avec une page d'erreur (base absente). Corrigé : page d'erreur = essai suivant, attente doublée à chaque essai (5, 10, 20 s…), 3 tours.
+  À revoir : le score de taille fait monter de grosses structures qui ne sont pas des prescripteurs (ex. Crédit Mutuel Caution Habitat, une association nationale d'assistance fiscale).
 Prochaine étape : l'étape 4 (lecture des sites).
