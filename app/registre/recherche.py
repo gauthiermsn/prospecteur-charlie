@@ -42,7 +42,9 @@ class Bilan:
     categories: dict[str, BilanCategorie] = field(default_factory=lambda: defaultdict(BilanCategorie))
     duree_famille: dict[str, float] = field(default_factory=dict)
     requetes_famille: dict[str, int] = field(default_factory=dict)
-    hors_zone_ou_fermes: int = 0
+    cesses: int = 0              # unité légale fermée
+    sans_etablissement_actif: int = 0
+    hors_rayon: int = 0          # établissements actifs, mais tous hors du cercle
     incomplete: bool = False
     avertissements: list[str] = field(default_factory=list)
     duree_totale: float = 0.0
@@ -51,6 +53,10 @@ class Bilan:
     @property
     def nb_trouves(self) -> int:
         return sum(c.nombre for c in self.categories.values())
+
+    @property
+    def ecartes(self) -> int:
+        return self.cesses + self.sans_etablissement_actif + self.hors_rayon
 
     @property
     def nb_nouveaux(self) -> int:
@@ -158,7 +164,7 @@ async def lancer_recherche(connexion: sqlite3.Connection, ville: str, rayon_km: 
                 try:
                     zone = await lister_zone(client, rythme, lieu.latitude, lieu.longitude, rayon_km, code)
                 except CodeRefuse as refus:
-                    bilan.avertissements.append(f"{refus} Code ignoré.")
+                    bilan.avertissements.append(f"{refus}. Code ignoré.")
                     continue
                 if zone.incomplete:
                     bilan.incomplete = True
@@ -171,11 +177,14 @@ async def lancer_recherche(connexion: sqlite3.Connection, ville: str, rayon_km: 
 
             for entreprise in trouvees.values():
                 if entreprise.get("etat_administratif") != "A":
-                    bilan.hors_zone_ou_fermes += 1
+                    bilan.cesses += 1
                     continue
                 proche = etablissement_le_plus_proche(entreprise, lieu.latitude, lieu.longitude, rayon_km)
                 if proche is None:
-                    bilan.hors_zone_ou_fermes += 1
+                    if etablissement_le_plus_proche(entreprise, lieu.latitude, lieu.longitude, 1e9):
+                        bilan.hors_rayon += 1
+                    else:
+                        bilan.sans_etablissement_actif += 1
                     continue
                 etab, distance = proche
                 if cle == "juridique":

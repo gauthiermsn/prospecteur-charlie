@@ -98,4 +98,6 @@ Si 8770 est pris, il essaie 8771 à 8779 et ouvre le navigateur sur le port util
 - tests/test_registre.py + tests/donnees_api/ : réponses fictives (SIREN 9000000xx), sans réseau.
 - scripts/test_registre_reel.py <ville> <rayon> [--metiers …] [--relancer] : test réel en lecture seule, base temporaire effacée à la fin.
 - Limites connues : le registre ne distingue pas les avocats d'affaires (étapes 4 et 6) ; la date exacte du passage de l'API aux codes NAF 2025 est inconnue (les deux sont interrogés).
+- Test réel Lille 10 km (8/12/2026) : 3 387 cabinets en 84 s et 278 requêtes. Notaires 84, avocats 923, autre juridique 41, inconnu 527, experts-comptables 518, agents immobiliers 1 013, courtiers 281 (dont 39 probables). Refus de prospection : 17 à 46 % selon le métier. Les codes NAF 2025 sont encore refusés par l'API.
+  69.10 : 885 avocats sur 923 repérés par l'annuaire du CNB, 66 notaires sur 84 par l'IDCC 2205. Les « inconnu » sont surtout des entrepreneurs individuels (438 sur 527) sans autre indice. Écartés : unités cessées, ou seuls établissements fermés dans la zone.
 Prochaine étape : l'étape 3 (recherche des sites web).

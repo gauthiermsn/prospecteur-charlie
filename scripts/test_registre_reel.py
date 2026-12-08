@@ -65,7 +65,8 @@ def afficher(bilan, titre):
     for cle, duree in bilan.duree_famille.items():
         print(f"  {M.FAMILLES[cle].libelle:<26}{duree:>7.1f} s{bilan.requetes_famille[cle]:>6} requêtes")
     print(f"  {'Total (géocodage compris)':<26}{bilan.duree_totale:>7.1f} s{bilan.requetes_totales:>6} requêtes")
-    print(f"Écartés (fermés ou hors du rayon) : {bilan.hors_zone_ou_fermes}")
+    print(f"Écartés : {bilan.ecartes} (cessés {bilan.cesses}, sans établissement actif "
+          f"{bilan.sans_etablissement_actif}, hors du rayon {bilan.hors_rayon})")
     for avertissement in bilan.avertissements:
         print(f"Attention : {avertissement}")
 

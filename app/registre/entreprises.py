@@ -64,9 +64,10 @@ async def _page(client, rythme, lat, lon, rayon, code, page) -> dict:
     reponse = await obtenir(client, rythme, URL_NEAR_POINT, params, "Le registre des entreprises")
     if reponse.status_code == 400:
         try:
-            message = reponse.json().get("erreur", "")
+            message = str(reponse.json().get("erreur", ""))
         except ValueError:
             message = ""
+        message = message.split(". ")[0].split(" Les valeurs valides")[0].strip(" .")
         raise CodeRefuse(f"Le registre refuse le code {code} : {message}".strip(" :"))
     if reponse.status_code != 200:
         raise ErreurRegistre(f"Le registre des entreprises a répondu par une erreur {reponse.status_code}.")

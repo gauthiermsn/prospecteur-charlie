@@ -136,7 +136,7 @@ def test_recherche_complete(base):
     assert c["autre juridique"].nombre == 1  # IDCC 3250 (commissaires de justice)
     assert c["inconnu"].nombre == 1
     assert c["courtier"].nombre == 2 and c["courtier"].courtiers_probables == 1
-    assert bilan.hors_zone_ou_fermes == 2  # une unité cessée, une hors du rayon
+    assert (bilan.cesses, bilan.hors_rayon, bilan.sans_etablissement_actif) == (1, 1, 0)
     assert bilan.nb_trouves == 7 and bilan.nb_nouveaux == 7
 
     # Codes NAF 2025 refusés par l'API : ignorés, avec un avertissement
