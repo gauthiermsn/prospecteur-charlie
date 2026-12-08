@@ -1,0 +1,78 @@
+# Projet : Prospecteur Charlie (Charlie Club)
+
+## Le but
+Application locale pour CGP (conseillers en gestion de patrimoine), distribuée aux membres de Charlie Club. Le CGP choisit des métiers prescripteurs (notaires, experts-comptables, avocats d'affaires, agents immobiliers, courtiers…), une ville et un rayon. L'application trouve les cabinets autour de lui, lit leur site, trouve les décideurs, leurs téléphones et e-mails, résume la situation de chaque cabinet et les classe par priorité selon les spécialités du CGP. Le CGP contacte lui-même et suit chaque cabinet dans un tableau de bord.
+L'application n'écrit et n'envoie AUCUN mail, ne passe aucun appel, n'utilise AUCUNE IA.
+
+## Qui je suis
+Je débute en code. Explique chaque étape en une ou deux phrases simples, en français. Avant chaque commande, dis ce qu'elle fait. Réponses courtes.
+
+## Règles de travail
+- Toujours présenter un plan avant de coder et attendre mon accord. Une étape à la fois, avec un test que je peux faire moi-même.
+- Ne jamais supprimer un fichier sans me demander. Ne jamais modifier le dossier sellbird-ref.
+- Travailler uniquement dans ce dossier et ne pousser que vers github.com/gauthiermsn/prospecteur-charlie.
+- Données fictives uniquement dans le dépôt (tests compris : pages HTML fictives sur des domaines .test ou .example). Aucune clé, aucun mot de passe dans le code ou sur GitHub.
+- Après chaque étape réussie : commit avec un message clair en français, puis push.
+- Si quelque chose n'est pas clair, me poser la question plutôt que deviner.
+
+## Sellbird : ce qu'on reprend, ce qu'on retire
+Sellbird (AGPL-3.0, Python) fait : trouver des entreprises → lire leur site (signaux) → trouver qui décide → trouver et vérifier l'e-mail → écrire et envoyer des mails → gérer les réponses.
+On reprend TOUT jusqu'à la vérification des e-mails, avec la même qualité, en étudiant et en adaptant son code :
+- sellbird/collectors/discover.py : géocodage et recherche dans un rayon (OpenStreetMap / Overpass), filtrage des annuaires et sites parasites.
+- sellbird/collectors/profile.py : lecture du site (accueil, robots.txt, sitemap, pages équipe et recrutement), détection des signaux par règles, gestion des sites protégés.
+- sellbird/collectors/people.py : repérage des personnes (cartes nom + titre, phrases « fondée par… », schema.org, exclusion des témoignages et anciens associés, 2 décideurs maximum, noms avec accents). Voir tests/test_people_finder_fr.py.
+- sellbird/integrations/email_finder.py : adresses publiées (y compris masquées), déduction du format, vérification (Reoon), statuts vérifié / risqué / deviné / invalide, adresses générales (contact@, accueil@).
+- La sécurité réseau de Sellbird (adresses publiques seulement, contrôle des redirections), les délais entre requêtes et le respect de robots.txt.
+- La note de pertinence (sellbird/fit.py et la notation de scout.py), MAIS sans IA, par règles.
+On RETIRE : écriture et envoi de mails, relances, gestion des réponses, chauffe de boîte mail, LinkedIn, SMS, réseaux sociaux, veille de marque, webhooks, connexion à Claude ou Codex (brain.py, writer, handler, sender, trainer, humanize, offer), et toute dépendance à un abonnement IA.
+
+## Ce qu'on ajoute pour la France et les CGP
+- Source principale des cabinets : l'API Recherche d'entreprises de l'État (recherche-entreprises.api.gouv.fr), gratuite et sans clé : recherche par code NAF (69.10Z activités juridiques, 69.20Z activités comptables, 68.31Z agences immobilières, 66.19B intermédiaires en crédit…), autour d'un point GPS dans un rayon (50 km maximum), avec les dirigeants officiels. Respecter ses limites de requêtes.
+- Géocodage de la ville : API Adresse de l'État (gratuite).
+- Recherche du site web de chaque cabinet (le registre ne le donne pas) : OpenStreetMap d'abord, puis, si le CGP a mis une clé Serper, un moteur de recherche. Mesurer le taux de sites trouvés.
+- Lecture du site du CGP lui-même (facultatif) pour repérer ses spécialités par mots-clés : transmission, chefs d'entreprise, retraite, immobilier, professions libérales, expatriés…
+- Correspondance spécialités → cibles proposées (ex. transmission → notaires, avocats d'affaires ; chefs d'entreprise → experts-comptables ; immobilier → agents immobiliers, courtiers).
+- Signaux CGP sur les sites des cabinets, par mots-clés et règles : transmission, cession, succession, donation, création d'entreprise, patrimoine, recrutement, partenaires cités (et absence de partenaire CGP), taille de l'équipe.
+- Résumé « Situation » en quelques phrases, construit SANS IA à partir de phrases types remplies avec ce qui a été trouvé.
+- Note de priorité sur 100, expliquée (« pourquoi il est en tête »), selon les spécialités du CGP, la distance, le décideur trouvé et la fiabilité de l'e-mail.
+- Tableau de bord : filtres, recherche, suivi manuel (À contacter, Contacté, RDV pris, Pas intéressé), date de RDV, notes, sources cliquables, export Excel.
+- Relancer une recherche ajoute seulement les nouveaux cabinets, sans toucher au suivi ni aux notes.
+
+## Les 5 écrans (fidèles à docs/maquette/maquette.pdf)
+1. Nouvelle recherche : 1 · Votre cabinet (site facultatif + spécialités), 2 · Vos cibles (proposées, modifiables), 3 · La zone (ville, rayon 10/20/30/50 km, estimation du nombre de cabinets), bouton Chercher.
+2. Recherche en cours : barre de progression et 5 étapes (lister, trouver les sites, lire les sites, vérifier les e-mails, classer), bouton « Voir les premiers résultats », bouton Arrêter.
+3. Mes prescripteurs : compteurs par statut, filtres, tableau (cabinet + signaux, décideur, téléphone + e-mail avec fiabilité, priorité, suivi), export Excel.
+4. Fiche d'un cabinet : situation, raison de la priorité, personnes, sources, suivi, notes, suppression du cabinet.
+5. Réglages : clé Reoon (option), clé Serper (option), ville et site du cabinet, dossier de données, sauvegarde, suppression des contacts sans suite depuis 6 mois.
+Style Charlie Club : fond #07100c, panneaux #0d1c15, bordures #1f3b2d, texte #eef5f1, secondaire #a9bdb3, accent #3ec088, police Inter, titres en accent Instrument Serif italique. Champs alignés, peu de texte, rien de coupé sur petit écran.
+
+## Choix techniques
+- Python 3.12, FastAPI sur localhost, ouvert automatiquement dans le navigateur. Interface HTML/CSS + Alpine.js.
+- httpx (asynchrone, avec limites de débit), selectolax ou BeautifulSoup pour lire le HTML, SQLite pour les données (dossier donnees/ ignoré par git), openpyxl pour l'export Excel, keyring pour garder les clés dans le coffre Windows.
+- Lecture polie : robots.txt respecté, 1 à 2 secondes entre pages d'un même site, 6 pages maximum par cabinet, identification honnête du programme.
+- Vitesse : la recherche tourne en arrière-plan ; les premiers résultats s'affichent avant la fin.
+- Livraison finale : .exe (PyInstaller, version dossier) construit par GitHub Actions, téléchargeable sur le site Charlie Club.
+
+## Cadre légal (à respecter dans le produit)
+- Prospection B2B uniquement (professionnels, sur leur métier). Jamais de particuliers.
+- RGPD : garder la source et la date de chaque information, permettre de supprimer un cabinet, rappeler au CGP d'indiquer d'où vient l'adresse au premier contact.
+- Licence : on reprend du code de Sellbird, donc ce dépôt est sous AGPL-3.0 (fichier LICENSE déjà présent), avec un fichier NOTICE qui crédite Sellbird (github.com/ethanplusai/sellbird) et indique ce qui a été modifié. Le produit ne s'appelle jamais « Sellbird ».
+
+## Tests
+- tests/ : sites de cabinets fictifs (HTML) avec les bonnes réponses attendues (décideurs, téléphones, e-mails, signaux), plus des réponses fictives de l'API du registre.
+- Un script affiche le score (infos justes / total) et le temps par étape.
+- Un test réel sur une ville, en lecture seule, uniquement quand je le demande.
+
+## Plan des étapes
+1. Squelette : serveur + 5 écrans en HTML/CSS, données fictives en dur, navigation.
+2. Registre : géocodage + API Recherche d'entreprises (codes NAF, rayon), stockage SQLite.
+3. Recherche des sites web (OpenStreetMap, puis Serper en option) + mesure du taux trouvé.
+4. Lecture des sites : personnes, téléphones, e-mails, signaux (adaptés de Sellbird) + banc de tests.
+5. Vérification des e-mails (Reoon, option).
+6. Spécialités du CGP, cibles proposées, note de priorité, résumé « Situation ».
+7. Écrans branchés : recherche en arrière-plan avec progression, tableau de bord, fiche.
+8. Suivi, notes, export Excel, réglages.
+9. .exe, GitHub Actions, mise en ligne.
+
+## Où on en est
+Dépôt créé et cloné (licence AGPL-3.0), maquette dans docs/maquette/maquette.pdf. Prochaine étape : l'étape 1.
