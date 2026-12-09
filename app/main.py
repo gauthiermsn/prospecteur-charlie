@@ -24,8 +24,6 @@ from fastapi.templating import Jinja2Templates
 from app import base as B
 from app import cgp, prospects, reglages
 from app.liens import liens_voir
-from app.officiel.fichiers import chemin_officiel, etat_des_sources
-from app.officiel.gestion import Gestionnaire
 from app.contexte import NON_PUBLIE, fiche
 from app.moteur import Moteur, avancement
 from app.registre import metiers as M
@@ -45,7 +43,6 @@ templates.env.globals["NON_PUBLIE"] = NON_PUBLIE
 app.state.chemin_base = None     # None : dossier de données choisi dans les réglages (ou donnees/)
 app.state.dependances = None     # remplacé dans les tests (aucun appel réseau)
 app.state.moteur = Moteur()
-app.state.officiel = Gestionnaire()   # téléchargements des fichiers officiels (Réglages)
 
 
 def chemin_base() -> Path:
@@ -331,7 +328,6 @@ def page_reglages(request: Request):
     with base() as connexion:
         etat = reglages.etat(connexion, chemin_base())
         etat["sans_suite"] = prospects.detail_sans_suite(connexion)
-    etat["officiel"] = etat_des_sources(chemin_officiel(chemin_base()))
     return afficher(request, "reglages.html", "reglages", etat=etat)
 
 
@@ -391,23 +387,6 @@ def supprimer_sans_suite(donnees: dict = Body(...)):
         return erreur("Liste des cabinets à supprimer manquante.")
     with base() as connexion:
         return {"supprimes": prospects.supprimer_sans_suite(connexion, seulement=sirens)}
-
-
-@app.get("/api/officiel")
-def etat_officiel():
-    return {"sources": etat_des_sources(chemin_officiel(chemin_base())),
-            "telechargements": app.state.officiel.etat()}
-
-
-@app.post("/api/officiel/{cle}")
-def telecharger_officiel(cle: str, donnees: dict = Body(default={})):
-    dep = app.state.dependances
-    try:
-        t = app.state.officiel.lancer(cle, chemin_officiel(chemin_base()),
-                                      transport=dep.transport_officiel if dep else None)
-    except ValueError as e:
-        return erreur(str(e))
-    return {"cle": cle, "etat": t.etat}
 
 
 @app.post("/api/reglages/plafond-reoon")

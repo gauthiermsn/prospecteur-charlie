@@ -242,4 +242,16 @@ Partie 4 (boutons « Voir sur… », saisie à la main) faite :
 - Tableau : décideur = première personne décideur de personnes_du_cabinet() (« Prénom NOM », rôle + origine courte).
 - Corrigé : boutons « Télécharger » de Réglages désactivés par erreur (:disabled avec undefined).
 - tests/test_voir_et_saisie.py.
-Lot B terminé ; bilan dans docs/RAPPORT-NUIT.md (section « Lot B »). Prochaine étape : la prochaine consigne de Gauthier.
+Lot B terminé ; bilan dans docs/RAPPORT-NUIT.md (section « Lot B »).
+
+Annuaires officiels EN LIGNE (consigne en-ligne.md, 9 décembre 2026) : plus aucun fichier téléchargé chez le CGP.
+- Vérifié le 9/12/2026 : API tabulaire de data.gouv.fr (tabular-api.data.gouv.fr), gratuite, sans clé ; 100 requêtes/s annoncées, 200 lignes par page au plus, réponses de 0,1 à 5 s, service « bêta ». Interrogeables : Annuaire Santé (code postal + code profession), avocats CNB (code postal). FINESS de l'ANS (JSON .gz) NON interrogeable ; API FHIR de l'ANS : clé obligatoire (403), écartée.
+- Pharmacies (choix 2 de Gauthier) : FINESS d'Atlasanté (ARS, jeu 5dad52986f44413aca65df95, « t-finess.csv » du 19/05/2026, Licence Ouverte 1.0, sans mise à jour prévue) pour relier l'officine par SIREN/SIRET ; Annuaire Santé seul en secours (FINESS ou nom, pharmacies récentes).
+- app/officiel/en_ligne.py : charger(cabinets) → codes postaux des cabinets choisis, par paquets de 5, métiers utiles seulement ; première page puis les autres en parallèle (4 au plus, 8 requêtes/s), reprises 429 / coupure (client du registre) ; plus de 10 000 lignes pour un paquet = source abandonnée (lien pas sûr). Lignes rangées dans une base SQLite EN MÉMOIRE ; une source en panne n'empêche pas les autres (tout ou rien par source).
+- app/officiel/rattachement.py inchangé sur le fond (lien sûr, fixes seulement) ; accepte la base en mémoire ; à la relance, ne remplace que les professionnels des sources reçues.
+- Moteur : étape « Préparer les fiches » → « annuaires officiels en ligne » puis rattachement ; panne → « Annuaire Santé indisponible pour l'instant, réessayez plus tard. », détail dans journal.txt.
+- Réglages : panneau « Annuaires officiels » et adresses /api/officiel retirés. app/officiel/fichiers.py ne télécharge plus rien (description des sources, conversion des lignes).
+- Fichiers devenus inutiles, gardés en attendant la décision de Gauthier : app/officiel/gestion.py (ne fonctionne plus : importe importer(), retiré), styles .liste-sources de style.css, et officiel.sqlite déjà présent dans le dossier de données (plus lu).
+- Mesure réelle (un code postal, 59000, médecins + pharmacies + avocats) : 14 requêtes, 9 s ; 1 668 lignes santé, 42 officines, 460 avocats lues (en mémoire).
+- tests/test_officiel.py réécrit (faux service : filtres, pages, 429, panne).
+Prochaine étape : consigne corrections-toulouse-2.md (diagnostic et plan, puis accord de Gauthier).

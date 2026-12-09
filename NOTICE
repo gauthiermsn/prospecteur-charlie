@@ -159,7 +159,7 @@ Fichiers de tiers copiés dans le projet (plus aucun chargement depuis internet)
   dans le .exe.
 
 --------------------------------------------------------------------------------
-Données publiques utilisées (téléchargées par l'application, jamais dans ce dépôt)
+Données publiques utilisées (interrogées par l'application, jamais dans ce dépôt)
 --------------------------------------------------------------------------------
 
 Licence Ouverte / Open Licence version 2.0 (Etalab) :
@@ -171,11 +171,19 @@ L'application garde la source et la date sur chaque information reprise.
     intervenant dans le système de santé (RPPS) », Agence du numérique en santé,
     mis à jour chaque jour. Fichier « ps-libreacces-personne-activite.txt ».
     https://www.data.gouv.fr/datasets/annuaire-sante-extractions-des-donnees-en-libre-acces-des-professionnels-intervenant-dans-le-systeme-de-sante-rpps
-  - FINESS - Structures (flux nouvelle génération), Agence du numérique en santé,
-    mis à jour chaque jour (JSON compressé).
-    https://www.data.gouv.fr/datasets/finess-structures-1
   - Annuaire des avocats de France, Conseil national des barreaux, mis à jour
     chaque mois (CSV).
     https://www.data.gouv.fr/datasets/annuaire-des-avocats-de-france
+
+Licence Ouverte / Open Licence version 1.0 (Etalab) :
+  - Référentiel FINESS (t_finess), Atlasanté (agences régionales de santé), données
+    FINESS, fichier « t-finess.csv » du 19 mai 2026.
+    https://www.data.gouv.fr/datasets/referentiel-finess-t-finess
+
+Autres services publics utilisés :
   - API Recherche d'entreprises (recherche-entreprises.api.gouv.fr) et géocodage
     de l'IGN (data.geopf.fr), déjà utilisés depuis l'étape 2.
+
+Ces données sont interrogées en ligne, pour les seuls codes postaux de la recherche,
+par l'API tabulaire de data.gouv.fr (https://tabular-api.data.gouv.fr) : aucun fichier
+complet n'est téléchargé, et seules les informations rattachées à un cabinet sont gardées.

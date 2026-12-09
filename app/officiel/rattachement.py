@@ -18,9 +18,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.lecture.coordonnees import FIXE, normaliser_numero, type_de_numero
-from app.officiel.fichiers import AVOCATS, FINESS, SANTE, SOURCES_PAR_CATEGORIE, ouvrir_officiel
+from app.officiel.fichiers import (AVOCATS, FINESS, PROFESSION_PAR_CATEGORIE, SANTE, SOURCES, SOURCES_PAR_CATEGORIE,
+                                   ouvrir_officiel)
 
-CODE_PROFESSION = {"médecin": "10", "dentiste": "40", "pharmacie": "21"}
+CODE_PROFESSION = PROFESSION_PAR_CATEGORIE
 MOTS_VIDES = {"de", "du", "des", "la", "le", "les", "l", "d", "et", "sarl", "selarl", "sas", "sasu", "scp",
               "sel", "selas", "selafa", "scm", "eurl", "sa", "earl", "snc", "societe", "cabinet",
               "docteur", "dr", "me", "maitre", "monsieur", "madame", "mademoiselle", "mme", "mr", "m"}
@@ -45,7 +46,7 @@ def _date(texte: str | None) -> str:
     return (texte or "")[:10]
 
 
-def _cabinets(connexion: sqlite3.Connection, recherche_id: int | None, sirens: list[str] | None):
+def cabinets_concernes(connexion: sqlite3.Connection, recherche_id: int | None, sirens: list[str] | None):
     categories = tuple(SOURCES_PAR_CATEGORIE)
     sql = f"""SELECT c.siren, c.nom, c.sigle, c.categorie, c.nature_juridique,
                      GROUP_CONCAT(DISTINCT e.code_postal) AS codes_postaux
@@ -96,21 +97,29 @@ def _enregistrer_pro(connexion, siren, p: dict) -> None:
                    :role, :mode, :source, :source_url, :lu_le)""", {"siren": siren, **p})
 
 
-def rattacher(connexion: sqlite3.Connection, chemin_officiel: Path | str, recherche_id: int | None = None,
-              sirens: list[str] | None = None) -> BilanRattachement:
-    """Rattache les données officielles aux cabinets (d'une recherche, ou d'une liste de SIREN)."""
+def rattacher(connexion: sqlite3.Connection, officiel: sqlite3.Connection | Path | str,
+              recherche_id: int | None = None, sirens: list[str] | None = None) -> BilanRattachement:
+    """Rattache les données officielles aux cabinets (d'une recherche, ou d'une liste de SIREN).
+
+    `officiel` : la base de travail (en mémoire, remplie en ligne) ou un chemin."""
     bilan = BilanRattachement()
-    cabinets = _cabinets(connexion, recherche_id, sirens)
+    cabinets = cabinets_concernes(connexion, recherche_id, sirens)
     if not cabinets:
         return bilan
-    officiel = ouvrir_officiel(chemin_officiel)
+    a_fermer = not isinstance(officiel, sqlite3.Connection)
+    if a_fermer:
+        officiel = ouvrir_officiel(officiel)
     fichiers = {r["source"]: r for r in officiel.execute("SELECT * FROM fichiers")}
     try:
         for cab in cabinets:
             bilan.cabinets += 1
             utiles = SOURCES_PAR_CATEGORIE[cab["categorie"]]
             bilan.manquants |= {s for s in utiles if s not in fichiers}
-            connexion.execute("DELETE FROM professionnels WHERE siren = ?", (cab["siren"],))
+            # On ne remplace que ce que les sources reçues cette fois-ci savent redonner
+            noms = [SOURCES[s].nom for s in utiles if s in fichiers]
+            if noms:
+                connexion.execute(f"DELETE FROM professionnels WHERE siren = ? AND source IN ({','.join('?' * len(noms))})",
+                                  (cab["siren"], *noms))
             trouve = False
             if "sante" in fichiers and "sante" in utiles:
                 trouve |= _sante(connexion, officiel, cab, fichiers, bilan)
@@ -121,7 +130,8 @@ def rattacher(connexion: sqlite3.Connection, chemin_officiel: Path | str, recher
             bilan.rattaches += int(trouve)
         connexion.commit()
     finally:
-        officiel.close()
+        if a_fermer:
+            officiel.close()
     return bilan
 
 

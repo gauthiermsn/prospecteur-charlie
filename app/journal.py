@@ -45,7 +45,7 @@ def pour_le_cgp(messages: list[str]) -> list[str]:
         texte = m
         source = next((s for s in SOURCES_OFFICIELLES if m.startswith(s + " :")), None)
         if source:      # détail technique du téléchargement : au journal seulement
-            texte = f"{source} indisponible pour l'instant, réessayez plus tard (Réglages)."
+            texte = f"{source} indisponible pour l'instant, réessayez plus tard."
             if texte not in montres:
                 montres.append(texte)
             continue

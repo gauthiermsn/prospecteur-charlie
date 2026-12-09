@@ -34,9 +34,8 @@ from app.selection import TAILLE_LOT, selectionner
 from app.sites import serper
 from app.sites.linkedin import chercher_linkedin
 from app.journal import OSM_INDISPONIBLE, noter, pour_le_cgp
-from app.officiel.fichiers import (SOURCES, SOURCES_PAR_CATEGORIE, SourceIndisponible, chemin_officiel,
-                                   etat_des_sources, importer, sources_presentes)
-from app.officiel.rattachement import BilanRattachement, rattacher
+from app.officiel.en_ligne import charger as charger_officiel
+from app.officiel.rattachement import BilanRattachement, cabinets_concernes, rattacher
 from app.registre.autres_societes import chercher_autres_societes
 from app.sites.recherche_sites import chercher_sites, reessayer_osm
 from app.sites.verification import Politesse
@@ -64,7 +63,7 @@ class Dependances:
     cle_serper: object = "coffre"      # "coffre" = lire la clé dans le coffre Windows
     cle_reoon: object = "coffre"
     linkedin_auto: bool = False       # recherche automatique des liens LinkedIn (désactivée, décision du 9/12/2026)
-    officiel_auto: bool = True        # télécharger au premier besoin les fichiers officiels (lot B)
+    officiel_auto: bool = True        # interroger en ligne les annuaires officiels (santé, FINESS, avocats)
     autres_societes: bool = True      # autres sociétés des dirigeants (registre, lot B)
     transport_officiel: httpx.AsyncBaseTransport | None = None
 
@@ -178,34 +177,22 @@ class Moteur:
 
 async def _sources_officielles(travail: "Travail", connexion: sqlite3.Connection, dep: "Dependances",
                                etape: "Etape") -> BilanRattachement:
-    """Annuaire Santé, FINESS, avocats (CNB) : téléchargés au premier besoin, puis rattachés."""
-    bilan = BilanRattachement()
-    if not travail.chemin_base:
-        return bilan
-    chemin = chemin_officiel(travail.chemin_base)
-    categories = {r[0] for r in connexion.execute(
-        "SELECT DISTINCT c.categorie FROM selections s JOIN cabinets c ON c.siren = s.siren "
-        "WHERE s.recherche_id = ?", (travail.recherche_id,))}
-    besoins = [s for s in SOURCES if any(s in SOURCES_PAR_CATEGORIE.get(c, ()) for c in categories)]
-    if not besoins:
-        return bilan
-    presentes = sources_presentes(chemin)
-    for cle in besoins:
-        source = SOURCES[cle]
-        if cle not in presentes and dep.officiel_auto:
-            etape.message = f"téléchargement de {source.nom} ({source.taille_annoncee}, une seule fois)"
-            try:
-                await importer(cle, chemin, transport=dep.transport_officiel)
-            except SourceIndisponible as erreur:
-                travail.avertissements.append(str(erreur))
-    for e in etat_des_sources(chemin):
-        if e["cle"] in besoins and e["a_mettre_a_jour"]:
-            travail.avertissements.append(
-                f"{e['nom']} date de plus d'un mois : mise à jour proposée dans Réglages.")
-    if set(besoins) & sources_presentes(chemin):
+    """Annuaire Santé, FINESS (Atlasanté), avocats (CNB) : interrogés EN LIGNE pour les seuls
+    codes postaux des cabinets choisis, puis rattachés (lien sûr seulement). Aucun fichier
+    complet n'est téléchargé ; seules les informations rattachées sont gardées."""
+    if not dep.officiel_auto:
+        return BilanRattachement()
+    cabinets = cabinets_concernes(connexion, travail.recherche_id, None)
+    if not cabinets:
+        return BilanRattachement()
+    etape.message = "annuaires officiels en ligne"
+    chargement = await charger_officiel(cabinets, transport=dep.transport_officiel, rythme=dep.rythme_api)
+    travail.avertissements += chargement.avertissements
+    try:
         etape.message = "rattachement des annuaires officiels"
-        bilan = rattacher(connexion, chemin, travail.recherche_id)
-    return bilan
+        return rattacher(connexion, chargement.connexion, travail.recherche_id)
+    finally:
+        chargement.connexion.close()
 
 
 def sites_trouves(connexion: sqlite3.Connection, recherche_id: int) -> int:
