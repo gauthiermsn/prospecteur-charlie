@@ -20,7 +20,7 @@ CLE = "cle-reoon-de-test-123456"
 
 REPONSES = {
     "h.martin@etude-alpha.test": {"status": "safe", "is_catch_all": False},
-    "c.dupont@etude-alpha.test": {"status": "safe"},
+    "c.dupont@etude-alpha.test": {"status": "invalid"},
     "accueil@etude-alpha.test": {"status": "role_account", "is_deliverable": True},
     "s.lambert@avocats-beta.test": {"status": "catch_all", "is_catch_all": True},
     "contact@avocats-beta.test": {"status": "invalid"},
@@ -76,15 +76,17 @@ def test_verification_complete(base_lue):
     connexion, r = base_lue
     api = FauxReoon()
     bilan = lancer(connexion, r, api)
-    total = connexion.execute("SELECT COUNT(*) FROM emails").fetchone()[0]
+    total = connexion.execute("SELECT COUNT(*) FROM emails WHERE statut != 'générale'").fetchone()[0]
     assert bilan.verifiees == total == len(api.adresses)
+    assert not any(a.startswith(("contact@", "accueil@")) for a in api.adresses)   # pas les générales
     assert api.adresses[0] == "h.martin@etude-alpha.test"          # la déduite d'abord
     lignes = {e["adresse"]: dict(e) for e in connexion.execute("SELECT * FROM emails")}
     assert lignes["h.martin@etude-alpha.test"]["verification"] == reoon.VERIFIEE
     assert lignes["s.lambert@avocats-beta.test"]["verification"] == reoon.RISQUEE
-    assert lignes["contact@avocats-beta.test"]["verification"] == reoon.INVALIDE
+    assert lignes["c.dupont@etude-alpha.test"]["verification"] == reoon.INVALIDE
+    assert lignes["contact@avocats-beta.test"]["verification"] is None
     assert lignes["j.faure@ingenierie-zeta.test"]["verification"] == reoon.NON_CONCLUANTE
-    assert all(l["verifie_le"] and l["verifie_par"] == "Reoon" for l in lignes.values())
+    assert all(l["verifie_le"] and l["verifie_par"] == "Reoon" for l in lignes.values() if l["verification"])
     assert connexion.execute("SELECT SUM(verifications) FROM utilisation_reoon").fetchone()[0] == total
     # La clé n'est jamais écrite en base
     for table in ("emails", "utilisation_reoon", "sites", "lectures"):
@@ -157,3 +159,23 @@ def test_cles_coffre_puis_variable(monkeypatch):
 
 def test_httpx_n_ecrit_pas_les_adresses_appelees():
     assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+
+
+def test_plafond_par_recherche(base_lue):
+    connexion, r = base_lue
+    api = FauxReoon()
+    bilan = lancer(connexion, r, api, maximum=2)
+    assert bilan.verifiees == 2 and len(api.adresses) == 2
+
+
+def test_invalide_gardee_et_affichee_en_dernier(base_lue):
+    from app.contexte import fiche
+    connexion, r = base_lue
+    lancer(connexion, r, FauxReoon())
+    f = fiche(connexion, "900000601")
+    assert f.emails[-1].valeur == "c.dupont@etude-alpha.test" and "invalide" in f.emails[-1].detail
+
+
+def test_linkedin_automatique_desactive_par_defaut():
+    from app.moteur import Dependances
+    assert Dependances().linkedin_auto is False

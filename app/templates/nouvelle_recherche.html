@@ -76,8 +76,8 @@
         </template>
       </div>
       <div class="estimation">
-        <strong x-text="estimation === null ? '…' : '≈ ' + estimation.toLocaleString('fr-FR')"></strong>
-        entreprises au registre pour ces activités
+        <span x-show="estimation === null"><strong>…</strong></span>
+        <span x-show="estimation !== null">environ <strong x-text="(estimation || 0).toLocaleString('fr-FR')"></strong> cabinets avant tri</span>
         <small x-text="noteEstimation"></small>
       </div>
       <label class="aide case">

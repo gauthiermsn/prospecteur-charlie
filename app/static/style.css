@@ -607,3 +607,8 @@ textarea.champ { resize: vertical; min-height: 70px; }
 .bouton:disabled { opacity: 0.6; cursor: wait; }
 .rappel p { margin: 0 0 10px; }
 .note .lien-ambre { font-size: 12px; }
+
+.champ-court { max-width: 110px; }
+.sans-suite { margin-top: 12px; }
+.liste-sans-suite { margin: 8px 0 12px; padding-left: 18px; max-height: 260px; overflow-y: auto; }
+.liste-sans-suite li { margin: 4px 0; overflow-wrap: anywhere; }

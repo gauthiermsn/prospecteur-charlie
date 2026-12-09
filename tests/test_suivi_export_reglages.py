@@ -127,7 +127,30 @@ def test_sans_suite_depuis_6_mois(client_banc):
 
 def test_sans_suite_demande_une_confirmation(client_banc):
     assert client_banc.post("/api/reglages/sans-suite", json={}).status_code == 400
-    assert client_banc.post("/api/reglages/sans-suite", json={"confirmation": True}).json() == {"supprimes": 0}
+    assert client_banc.post("/api/reglages/sans-suite", json={"confirmation": True}).status_code == 400  # liste obligatoire
+    assert client_banc.post("/api/reglages/sans-suite", json={"confirmation": True, "sirens": []}).json() == {"supprimes": 0}
+
+
+def test_sans_suite_liste_affichee_et_seulement_elle(client_banc):
+    connexion = ouvrir_base(app.state.chemin_base)
+    plus_tard = date(2027, 7, 1)
+    detail = prospects.detail_sans_suite(connexion, plus_tard)
+    assert len(detail) == 8 and {"siren", "nom", "metier", "suivi", "depuis"} <= set(detail[0])
+    montres = [d["siren"] for d in detail[:3]] + ["999999999"]       # un SIREN étranger est ignoré
+    assert prospects.supprimer_sans_suite(connexion, plus_tard, seulement=montres) == 3
+    assert len(prospects.sans_suite(connexion, plus_tard)) == 5
+    connexion.close()
+    page = client_banc.get("/reglages").text
+    assert "Contacts sans suite depuis 6 mois" in page and "Supprimer ces" in page
+
+
+def test_plafond_reoon_reglable(client):
+    page = client.get("/reglages").text
+    etat = json.loads(page.split("window.REGLAGES = ")[1].split(";</script>")[0])
+    assert etat["plafond_reoon"] == 100
+    assert client.post("/api/reglages/plafond-reoon", json={"plafond": 25}).json() == {"plafond_reoon": 25}
+    assert client.post("/api/reglages/plafond-reoon", json={"plafond": "abc"}).status_code == 400
+    assert client.post("/api/reglages/plafond-reoon", json={"plafond": -1}).status_code == 400
 
 
 # ---------- Plus aucun chargement depuis internet ----------

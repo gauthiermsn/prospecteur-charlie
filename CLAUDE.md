@@ -48,7 +48,7 @@ Ces écrans 1 à 4 s'écartent de la maquette sur ces points (décision du 8 dé
 Style Charlie Club : fond #07100c, panneaux #0d1c15, bordures #1f3b2d, texte #eef5f1, secondaire #a9bdb3, accent #3ec088, police Inter, titres en accent Instrument Serif italique. Champs alignés, peu de texte, rien de coupé sur petit écran.
 
 ## Choix techniques
-- Python 3.12, FastAPI sur localhost, ouvert automatiquement dans le navigateur. Interface HTML/CSS + Alpine.js.
+- Python 3.13, FastAPI sur localhost, ouvert automatiquement dans le navigateur. Interface HTML/CSS + Alpine.js.
 - httpx (asynchrone, avec limites de débit), selectolax ou BeautifulSoup pour lire le HTML, SQLite pour les données (dossier donnees/ ignoré par git), openpyxl pour l'export Excel, keyring pour garder les clés dans le coffre Windows.
 - Lecture polie : robots.txt respecté, 1 à 2 secondes entre pages d'un même site, 6 pages maximum par cabinet, identification honnête du programme.
 - Vitesse : la recherche tourne en arrière-plan ; les premiers résultats s'affichent avant la fin.
@@ -80,7 +80,7 @@ Dépôt créé et cloné (licence AGPL-3.0), maquette dans docs/maquette/maquett
 Étape 1 (squelette) faite : `python -m app` lance le serveur sur 127.0.0.1:8770 et ouvre le navigateur.
 Si 8770 est pris, il essaie 8771 à 8779 et ouvre le navigateur sur le port utilisé ; si tout est pris, message clair en français. (8765 est réservé à l'Agent DER : les deux tournent en même temps.)
 - app/main.py : une adresse par écran (/, /recherche-en-cours, /prescripteurs, /cabinet/{id}, /reglages), 404 si cabinet inconnu.
-- app/donnees_fictives.py : les 5 cabinets de la maquette (domaines .test), à remplacer par la base SQLite quand les écrans seront branchés (étape 7).
+- app/donnees_fictives.py : les 5 cabinets de la maquette (supprimé le 9/12/2026, remplacé par la base SQLite à l'étape 7).
 - app/templates/ (Jinja2) + app/static/style.css : les 5 écrans, responsive sous 900 px (menu en haut, colonnes empilées, tableau en cartes).
 - Alpine.js : spécialités, cibles, rayon et estimation, filtres et recherche, suivi et compteurs, notes. Tout est en mémoire (perdu au rechargement).
 - Boutons pas encore branchés (Lire, Exporter, Arrêter, Sauvegarder, Supprimer…) : petit message « prochaine étape ».
@@ -190,7 +190,6 @@ Lot A (OpenStreetMap pour tous les métiers, LinkedIn, domaine deviné) fait :
 - app/registre/recherche.py : estimer() (une requête par code, per_page=1, total_results) pour l'écran 1.
 - Tables suivi, notes, exclusions, reglages ; selection ignore les exclusions.
 - Écrans : 1 (site du CGP, spécialités → cibles, estimation, option refus, Chercher), 2 (5 étapes en direct, premiers résultats, Arrêter), 3 (vraies données, suivi enregistré, « 150 de plus »), 4 (fiche complète, sources et dates, rappel RGPD, notes, suppression).
-- app/donnees_fictives.py n'est plus utilisé (gardé, voir docs/QUESTIONS-DEMAIN.md).
 - tests/test_ecrans.py (écrans, suivi, suppression, sécurité, recherche complète en arrière-plan, arrêt, « 150 de plus »), tests/conftest.py (coffre et configuration isolés dans chaque test).
 
 Étape 8 (suivi, notes, export, réglages) faite :
@@ -203,6 +202,13 @@ Lot A (OpenStreetMap pour tous les métiers, LinkedIn, domaine deviné) fait :
 Étape 9 (partielle) : construction du .exe faite, PAS de mise en ligne :
 - lancer.py + `--auto-test` (app/__main__.py : base temporaire, 5 adresses vérifiées, arrêt).
 - outils/construire_exe.py (PyInstaller 6.16.0, --onedir, console) et requirements-construction.txt. Résultat : dist/Prospecteur Charlie/Prospecteur Charlie.exe (ignoré par git). Construit et auto-testé ici le 9/12/2026.
-- .github/workflows/construire.yml : tests, construction, auto-test, artifact « Prospecteur-Charlie-windows » (30 jours) dans l'onglet Actions. Python 3.13 (question 3.12 / 3.13 dans docs/QUESTIONS-DEMAIN.md).
-Reste pour l'étape 9 : texte de la licence OFL, signature du .exe, page de téléchargement Charlie Club (rien n'est publié sans accord).
-Prochaine étape : relecture du travail de nuit avec Gauthier (docs/RAPPORT-NUIT.md, docs/QUESTIONS-DEMAIN.md), puis un test réel sur demande.
+- .github/workflows/construire.yml : tests, construction, auto-test, artifact « Prospecteur-Charlie-windows » (30 jours) dans l'onglet Actions. Python 3.13.
+Reste pour l'étape 9 : page de téléchargement Charlie Club (rien n'est publié sans accord). Pas de signature du .exe pour l'instant.
+Réponses de Gauthier aux questions de la nuit (9 décembre 2026), appliquées :
+- OpenStreetMap : seulement les fixes. LinkedIn : protégés exclus (à valider par un juriste). PAS de recherche LinkedIn automatique : Dependances.linkedin_auto = False (code Serper LinkedIn gardé) ; un bouton « Voir sur LinkedIn » sur la fiche viendra dans une prochaine consigne. Domaine deviné activé par défaut.
+- Reoon : seulement les adresses nominatives et déduites (jamais les générales), plafond par recherche réglable dans Réglages (100 par défaut, reglage « plafond_reoon »). Adresse invalide gardée, marquée invalide, affichée en dernier.
+- Table spécialités → cibles gardée (Gauthier la relira). Liste d'exclusion OK. Estimation affichée « environ X cabinets avant tri ».
+- app/donnees_fictives.py supprimé. Une recherche à la fois. Écrans vérifiés à l'œil le 9/12 (un défaut, dans la prochaine consigne).
+- Sans suite depuis 6 mois : la liste des cabinets concernés est affichée avant de confirmer ; seuls les cabinets montrés sont supprimés.
+- Licences OFL 1.1 officielles dans docs/licences/ (embarquées dans le .exe). Python 3.13. Fenêtre console suffisante. Pas de signature pour l'instant. Gauthier testera lui-même le coffre Windows depuis Réglages.
+Prochaine étape : la prochaine consigne de Gauthier.

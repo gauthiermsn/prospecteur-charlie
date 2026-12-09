@@ -24,6 +24,7 @@ DONNEES = [
     ("app/static", "app/static"),
     ("LICENSE", "."),
     ("NOTICE", "."),
+    ("docs/licences", "licences"),
 ]
 
 

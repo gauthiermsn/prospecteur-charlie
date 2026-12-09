@@ -58,6 +58,7 @@ class Dependances:
     sommeil: object | None = None
     cle_serper: object = "coffre"      # "coffre" = lire la clé dans le coffre Windows
     cle_reoon: object = "coffre"
+    linkedin_auto: bool = False       # recherche automatique des liens LinkedIn (désactivée, décision du 9/12/2026)
 
     def serper(self):
         return serper.lire_cle() if self.cle_serper == "coffre" else self.cle_serper
@@ -219,15 +220,17 @@ async def _derouler(travail: Travail, connexion: sqlite3.Connection, dep: Depend
         etape.etat, etape.message = SAUTEE, "pas de clé Reoon : adresses non vérifiées"
     else:
         etape.etat = EN_COURS
+        from app.reglages import plafond_reoon
         verif = await verifier_emails(connexion, travail.recherche_id, cle=cle_reoon,
-                                      transport_api=dep.transport_api, rythme=dep.rythme_api)
+                                      transport_api=dep.transport_api, rythme=dep.rythme_api,
+                                      maximum=plafond_reoon(connexion))
         travail.avertissements += verif.avertissements
         etape.etat, etape.message = FAITE, f"{verif.verifiees} adresses vérifiées"
 
-    # 5. Fiches (+ LinkedIn si clé Serper)
+    # 5. Fiches (+ liens LinkedIn seulement si activé ET clé Serper ; désactivé par défaut)
     etape = travail.etape("fiches")
     etape.etat = EN_COURS
-    cle_serper = dep.serper()
+    cle_serper = dep.serper() if dep.linkedin_auto else None
     liens = 0
     if cle_serper:
         bilan_liens = await chercher_linkedin(connexion, travail.recherche_id, cle_serper,

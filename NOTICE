@@ -153,6 +153,7 @@ Fichiers de tiers copiés dans le projet (plus aucun chargement depuis internet)
   - app/static/fonts/instrument-serif-italic.woff2 : police Instrument Serif
     (italique), de Instrument et contributeurs, sous SIL Open Font License 1.1.
     https://github.com/Instrument/instrument-serif
-  Le texte complet de la licence OFL 1.1 doit accompagner les polices dans le
-  .exe distribué (fichier docs/licences/OFL.txt, à ajouter depuis les dépôts
-  officiels ci-dessus).
+  Le texte complet de la licence OFL 1.1 de chaque police est dans
+  docs/licences/OFL-Inter.txt et docs/licences/OFL-Instrument-Serif.txt
+  (copiés depuis les dépôts officiels ci-dessus le 9/12/2026), et embarqué
+  dans le .exe.

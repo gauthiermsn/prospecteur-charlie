@@ -309,8 +309,8 @@ def supprimer_cabinet(siren: str, donnees: dict = Body(default={})):
 def page_reglages(request: Request):
     with base() as connexion:
         etat = reglages.etat(connexion, chemin_base())
-        sans_suite = len(prospects.sans_suite(connexion))
-    return afficher(request, "reglages.html", "reglages", etat=etat, sans_suite=sans_suite)
+        etat["sans_suite"] = prospects.detail_sans_suite(connexion)
+    return afficher(request, "reglages.html", "reglages", etat=etat)
 
 
 @app.post("/api/reglages/cle/{nom}")
@@ -364,8 +364,20 @@ def ouvrir_dossier(donnees: dict = Body(default={})):
 def supprimer_sans_suite(donnees: dict = Body(...)):
     if donnees.get("confirmation") is not True:
         return erreur("Confirmation manquante.")
+    sirens = donnees.get("sirens")
+    if not isinstance(sirens, list) or not all(isinstance(s, str) for s in sirens):
+        return erreur("Liste des cabinets à supprimer manquante.")
     with base() as connexion:
-        return {"supprimes": prospects.supprimer_sans_suite(connexion)}
+        return {"supprimes": prospects.supprimer_sans_suite(connexion, seulement=sirens)}
+
+
+@app.post("/api/reglages/plafond-reoon")
+def changer_plafond_reoon(donnees: dict = Body(...)):
+    with base() as connexion:
+        try:
+            return {"plafond_reoon": reglages.changer_plafond_reoon(connexion, donnees.get("plafond"))}
+        except ValueError as e:
+            return erreur(str(e))
 
 
 # ---------- Export Excel ----------

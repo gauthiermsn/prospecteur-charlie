@@ -59,7 +59,8 @@ def _a_verifier(connexion, recherche_id):
     lignes = connexion.execute(
         """SELECT e.siren, e.adresse, e.statut FROM emails e
            JOIN selections s ON s.siren = e.siren AND s.recherche_id = ?
-           WHERE e.verification IS NULL ORDER BY s.rang""", (recherche_id,)).fetchall()
+           WHERE e.verification IS NULL AND e.statut != ? ORDER BY s.rang""",
+        (recherche_id, GENERALE)).fetchall()
     return sorted(lignes, key=lambda l: ORDRE.get(l["statut"], 3))
 
 

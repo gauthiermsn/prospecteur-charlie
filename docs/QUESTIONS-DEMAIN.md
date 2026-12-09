@@ -92,3 +92,13 @@ ne te va pas.
     le .exe. À essayer demain dans Réglages.
 22. **.exe non signé** : Windows (SmartScreen) affichera un avertissement au premier
     lancement. Une signature de code coûte environ 100 à 300 € par an.
+
+## Réponses de Gauthier (9 décembre 2026) — appliquées
+
+1 OK (fixes seulement) · 2 OK, protégés exclus, validation juriste · 3 pas de LinkedIn
+automatique (code gardé, désactivé ; bouton « Voir sur LinkedIn » à venir) · 4 OK · 5 OK ·
+6 Reoon : nominatives et déduites seulement, plafond réglable (100) · 7 OK · 8 OK ·
+9 table gardée, relue plus tard · 10 OK · 11 OK · 12 « environ X cabinets avant tri » ·
+13 donnees_fictives.py supprimé · 14 OK · 15 écrans vérifiés · 16 liste affichée avant de
+confirmer · 17 licences OFL ajoutées (docs/licences/) · 18 OK · 19 Python 3.13 ·
+20 OK · 21 test du coffre par Gauthier · 22 pas de signature.

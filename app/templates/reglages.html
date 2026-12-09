@@ -24,12 +24,18 @@
       </form>
       <p class="etat-ok" x-text="'● Clé : ' + r.cles.reoon + (r.cles.reoon !== 'aucune' ? ' · gardée dans le coffre Windows' : '')"></p>
       <p class="aide" x-text="r.utilisation.reoon + ' vérification(s) utilisée(s) ce mois-ci'"></p>
+      <form class="ligne-champ" @submit.prevent="enregistrerPlafond()">
+        <label class="aide" for="plafond-reoon">Adresses vérifiées au plus par recherche</label>
+        <input class="champ champ-court" id="plafond-reoon" type="number" min="0" max="10000" step="1" x-model="r.plafond_reoon">
+        <button class="bouton" type="submit">Enregistrer</button>
+      </form>
+      <p class="aide">Seules les adresses nominatives et déduites sont vérifiées, pas les adresses générales (contact@…).</p>
       <button type="button" class="lien-ambre" x-show="r.cles.reoon !== 'aucune'" @click="effacerCle('reoon')">Retirer la clé</button>
     </section>
 
     <section class="panneau">
       <h2 class="panneau-titre">Recherche des sites web</h2>
-      <p class="texte-panneau">Le registre officiel ne donne pas les sites. L'outil les cherche d'abord gratuitement (carte libre OpenStreetMap, adresse devinée puis vérifiée). Une clé Serper en trouve beaucoup plus, et trouve les liens LinkedIn des décideurs.</p>
+      <p class="texte-panneau">Le registre officiel ne donne pas les sites. L'outil les cherche d'abord gratuitement (carte libre OpenStreetMap, adresse devinée puis vérifiée). Une clé Serper en trouve beaucoup plus.</p>
       <label class="etiquette-champ" for="cle-serper">Clé Serper (option)</label>
       <form class="ligne-champ" @submit.prevent="enregistrerCle('serper')">
         <input class="champ" id="cle-serper" type="password" x-model="saisie.serper" placeholder="Collez votre clé" autocomplete="off">
@@ -69,7 +75,22 @@
       <div class="boutons" style="margin-top: 10px;">
         <button class="bouton" type="button" @click="ouvrir()">Ouvrir le dossier</button>
         <button class="bouton" type="button" @click="sauvegarder()">Sauvegarder</button>
-        <button class="bouton bouton-ambre" type="button" @click="sansSuite()">Supprimer les contacts sans suite depuis 6 mois ({{ sans_suite }})</button>
+        <button class="bouton bouton-ambre" type="button" @click="voirSansSuite = !voirSansSuite"
+                x-text="'Contacts sans suite depuis 6 mois (' + r.sans_suite.length + ')'"></button>
+      </div>
+      <div class="sans-suite" x-show="voirSansSuite" x-cloak>
+        <p class="aide">Pas de RDV pris, et ni le suivi ni une note n'ont changé depuis 6 mois.</p>
+        <p class="aide" x-show="r.sans_suite.length === 0">Aucun cabinet concerné.</p>
+        <ul class="liste-sans-suite" x-show="r.sans_suite.length">
+          <template x-for="c in r.sans_suite" :key="c.siren">
+            <li><strong x-text="c.nom"></strong> · <span x-text="c.metier"></span> · <span x-text="c.suivi"></span> · <span class="aide" x-text="'depuis le ' + c.depuis"></span></li>
+          </template>
+        </ul>
+        <div class="boutons" x-show="r.sans_suite.length">
+          <button class="bouton bouton-ambre" type="button" @click="sansSuite()"
+                  x-text="'Supprimer ces ' + r.sans_suite.length + ' cabinet(s)'"></button>
+          <button class="bouton" type="button" @click="voirSansSuite = false">Annuler</button>
+        </div>
       </div>
     </section>
   </div>
@@ -81,6 +102,13 @@
       r: window.REGLAGES,
       saisie: { reoon: "", serper: "" },
       dossier: window.REGLAGES.dossier,
+      voirSansSuite: false,
+      async enregistrerPlafond() {
+        try {
+          this.r.plafond_reoon = (await api("POST", "/api/reglages/plafond-reoon", { plafond: this.r.plafond_reoon })).plafond_reoon;
+          this.$dispatch("message", "Enregistré.");
+        } catch (e) { this.$dispatch("message", e.message); }
+      },
       async enregistrerCle(nom) {
         try {
           const reponse = await api("POST", "/api/reglages/cle/" + nom, { cle: this.saisie[nom] });
@@ -116,10 +144,11 @@
         catch (e) { this.$dispatch("message", e.message); }
       },
       async sansSuite() {
-        if (!confirm("Supprimer définitivement les cabinets sans RDV et sans changement depuis 6 mois ({{ sans_suite }}) ? "
+        if (!confirm("Supprimer définitivement les " + this.r.sans_suite.length + " cabinet(s) de la liste ? "
                      + "Leurs données, leur suivi et leurs notes seront effacés.")) return;
         try {
-          const reponse = await api("POST", "/api/reglages/sans-suite", { confirmation: true });
+          const reponse = await api("POST", "/api/reglages/sans-suite",
+                                    { confirmation: true, sirens: this.r.sans_suite.map(c => c.siren) });
           this.$dispatch("message", reponse.supprimes + " cabinet(s) supprimé(s).");
           setTimeout(() => location.reload(), 1200);
         } catch (e) { this.$dispatch("message", e.message); }

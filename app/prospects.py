@@ -198,8 +198,28 @@ def sans_suite(connexion: sqlite3.Connection, aujourdhui: date | None = None) ->
         (limite, limite))]
 
 
-def supprimer_sans_suite(connexion: sqlite3.Connection, aujourdhui: date | None = None) -> int:
+def detail_sans_suite(connexion: sqlite3.Connection, aujourdhui: date | None = None) -> list[dict]:
+    """La liste affichée avant de confirmer : nom, métier, suivi et dernier changement."""
     sirens = sans_suite(connexion, aujourdhui)
+    resultat = []
+    for siren in sirens:
+        l = connexion.execute(
+            """SELECT c.siren, c.nom, c.categorie, COALESCE(su.statut, 'À contacter') AS suivi,
+                      COALESCE(su.modifie_le, c.lu_le) AS depuis
+               FROM cabinets c LEFT JOIN suivi su ON su.siren = c.siren WHERE c.siren = ?""",
+            (siren,)).fetchone()
+        resultat.append({"siren": l["siren"], "nom": l["nom"], "metier": l["categorie"],
+                         "suivi": l["suivi"], "depuis": (l["depuis"] or "")[:10]})
+    return sorted(resultat, key=lambda d: d["nom"])
+
+
+def supprimer_sans_suite(connexion: sqlite3.Connection, aujourdhui: date | None = None,
+                         seulement: list[str] | None = None) -> int:
+    """Supprime les cabinets sans suite ; avec « seulement », uniquement ceux de la liste
+    montrée à l'écran (un cabinet qui ne serait plus « sans suite » n'est pas touché)."""
+    sirens = sans_suite(connexion, aujourdhui)
+    if seulement is not None:
+        sirens = [s for s in sirens if s in set(seulement)]
     for siren in sirens:
         supprimer_cabinet(connexion, siren, "sans suite depuis 6 mois")
     return len(sirens)

@@ -73,6 +73,27 @@ def ecrire(connexion: sqlite3.Connection, cle: str, valeur: str | None) -> None:
     connexion.commit()
 
 
+PLAFOND_REOON = 100          # adresses vérifiées au plus par recherche (réglable)
+
+
+def plafond_reoon(connexion: sqlite3.Connection) -> int:
+    try:
+        return max(0, int(lire_tout(connexion).get("plafond_reoon") or PLAFOND_REOON))
+    except ValueError:
+        return PLAFOND_REOON
+
+
+def changer_plafond_reoon(connexion: sqlite3.Connection, valeur) -> int:
+    try:
+        nombre = int(valeur)
+    except (TypeError, ValueError):
+        raise ValueError("Indiquez un nombre entier.") from None
+    if not 0 <= nombre <= 10000:
+        raise ValueError("Indiquez un nombre entre 0 et 10 000.")
+    ecrire(connexion, "plafond_reoon", str(nombre))
+    return nombre
+
+
 def _utilisation(connexion, table, colonne) -> int:
     mois = datetime.now().strftime("%Y-%m")
     ligne = connexion.execute(f"SELECT {colonne} FROM {table} WHERE mois = ?", (mois,)).fetchone()
@@ -88,6 +109,7 @@ def etat(connexion: sqlite3.Connection, chemin: Path) -> dict:
                         "reoon": _utilisation(connexion, "utilisation_reoon", "verifications")},
         "ville_cabinet": r.get("ville_cabinet") or "",
         "site_cabinet": r.get("site_cabinet") or "",
+        "plafond_reoon": plafond_reoon(connexion),
         "dossier": str(chemin.parent),
         "taille_mo": round(taille / 1_000_000, 1),
         "cabinets": connexion.execute("SELECT COUNT(DISTINCT siren) FROM selections").fetchone()[0],
