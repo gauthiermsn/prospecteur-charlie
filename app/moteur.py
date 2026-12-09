@@ -33,7 +33,8 @@ from app.registre.recherche import lancer_recherche
 from app.selection import TAILLE_LOT, selectionner
 from app.sites import serper
 from app.sites.linkedin import chercher_linkedin
-from app.sites.recherche_sites import chercher_sites
+from app.journal import OSM_INDISPONIBLE, noter, pour_le_cgp
+from app.sites.recherche_sites import chercher_sites, reessayer_osm
 from app.sites.verification import Politesse
 
 A_VENIR, EN_COURS, FAITE, SAUTEE, ERREUR = "à venir", "en cours", "faite", "sautée", "erreur"
@@ -88,7 +89,11 @@ class Travail:
     recherche_id: int | None = None
     etat: str = EN_MARCHE
     etapes: list[Etape] = field(default_factory=lambda: [Etape(*e) for e in ETAPES])
-    avertissements: list[str] = field(default_factory=list)
+    avertissements: list[str] = field(default_factory=list)   # bruts (journal) ; filtrés à l'affichage
+    osm_retabli: bool = False
+    listes: int = 0                    # cabinets listés au registre, en direct
+    codes: tuple[int, int] = (0, 0)    # codes NAF faits / total (barre de l'étape « Lister »)
+    chemin_base: str | None = None
     erreur: str = ""
     lancee_le: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
     _boucle: asyncio.AbstractEventLoop | None = field(default=None, repr=False)
@@ -157,8 +162,22 @@ class Moteur:
             travail.avertissements.append(traceback.format_exc(limit=3))
             _marquer_erreur(travail)
         finally:
+            noter(chemin_base, [f"recherche {travail.numero} ({travail.ville}) : {a}"
+                                for a in travail.avertissements])
             connexion.close()
             boucle.close()
+
+
+def sites_trouves(connexion: sqlite3.Connection, recherche_id: int) -> int:
+    return connexion.execute(
+        "SELECT COUNT(*) FROM selections s JOIN sites t ON t.siren = s.siren "
+        "WHERE s.recherche_id = ? AND t.statut = 'trouvé'", (recherche_id,)).fetchone()[0]
+
+
+def messages_pour_le_cgp(travail: "Travail") -> list[str]:
+    """Ce que le CGP voit : traduit, sans le technique ; rien sur OSM s'il est revenu."""
+    montres = pour_le_cgp(travail.avertissements)
+    return [m for m in montres if not (travail.osm_retabli and m == OSM_INDISPONIBLE)]
 
 
 def _marquer_erreur(travail: Travail) -> None:
@@ -178,8 +197,11 @@ async def _derouler(travail: Travail, connexion: sqlite3.Connection, dep: Depend
     etape = travail.etape("lister")
     etape.etat = EN_COURS
     if travail.recherche_id is None:
+        def progres(trouves, faits, total):
+            travail.listes, travail.codes = trouves, (faits, total)
+
         bilan = await lancer_recherche(connexion, travail.ville, travail.rayon_km, travail.metiers,
-                                       transport=dep.transport_api, rythme=dep.rythme_api)
+                                       transport=dep.transport_api, rythme=dep.rythme_api, progres=progres)
         travail.recherche_id = bilan.recherche_id
         travail.avertissements += bilan.avertissements
         trouves = bilan.nb_trouves
@@ -190,7 +212,7 @@ async def _derouler(travail: Travail, connexion: sqlite3.Connection, dep: Depend
                        afficher_refus=travail.afficher_refus)
     etape.etat, etape.message = FAITE, f"{trouves} au registre, {len(lot)} retenus"
     connexion.execute("UPDATE recherches SET avertissements = ? WHERE id = ?",
-                      (json.dumps(travail.avertissements, ensure_ascii=False), travail.recherche_id))
+                      (json.dumps(pour_le_cgp(travail.avertissements), ensure_ascii=False), travail.recherche_id))
     connexion.commit()
 
     # 2. Sites
@@ -212,6 +234,22 @@ async def _derouler(travail: Travail, connexion: sqlite3.Connection, dep: Depend
     proteges = sum(c.proteges for c in lecture.categories.values())
     etape.etat = FAITE
     etape.message = f"{lus} sites lus" + (f", {proteges} protégés (laissés de côté)" if proteges else "")
+
+    # 3 bis. OpenStreetMap était surchargé : nouvel essai avant d'abandonner (lot B)
+    if sites.osm_indisponible:
+        etape = travail.etape("sites")
+        etape.etat, etape.message = EN_COURS, "nouvel essai de la carte OpenStreetMap"
+        reessai = await reessayer_osm(connexion, travail.recherche_id, transport_api=dep.transport_api,
+                                      transport_sites=dep.transport_sites, politesse=dep.politesse,
+                                      **({"sommeil": dep.sommeil} if dep.sommeil else {}))
+        travail.avertissements += reessai.avertissements
+        if not reessai.indisponible:
+            travail.osm_retabli = True
+            await lire_sites(connexion, travail.recherche_id, transport_sites=dep.transport_sites,
+                             politesse=dep.politesse)
+        etape.etat = FAITE
+        etape.message = (f"{sites_trouves(connexion, travail.recherche_id)} trouvés"
+                         + (f" (dont {reessai.sites} au second essai)" if reessai.sites else ""))
 
     # 4. Vérification des e-mails
     etape = travail.etape("verifier")
@@ -243,7 +281,7 @@ async def _derouler(travail: Travail, connexion: sqlite3.Connection, dep: Depend
     etape.message = f"{nombre} fiches prêtes" + (f", {liens} liens LinkedIn" if cle_serper else "")
     connexion.execute("UPDATE recherches SET terminee_le = ?, avertissements = ? WHERE id = ?",
                       (datetime.now().isoformat(timespec="seconds"),
-                       json.dumps(travail.avertissements, ensure_ascii=False), travail.recherche_id))
+                       json.dumps(messages_pour_le_cgp(travail), ensure_ascii=False), travail.recherche_id))
     connexion.commit()
 
 
@@ -273,12 +311,14 @@ def avancement(connexion: sqlite3.Connection, travail: Travail) -> dict:
         if etape.etat in (FAITE, SAUTEE):
             fait += poids[etape.cle]
         elif etape.etat == EN_COURS:
-            part = {"sites": (c["sites_traites"], c["selectionnes"]),
+            part = {"lister": travail.codes,
+                    "sites": (c["sites_traites"], c["selectionnes"]),
                     "lire": (c["lus"], c["sites_trouves"]),
                     "verifier": (c["emails_verifies"], c["emails"])}.get(etape.cle)
             if part and part[1]:
                 fait += poids[etape.cle] * min(1.0, part[0] / part[1])
     en_direct = {
+        "lister": f"{travail.listes:,} cabinets trouvés".replace(",", " "),
         "sites": f"{c['sites_traites']} sur {c['selectionnes']}",
         "lire": f"{c['lus']} sur {c['sites_trouves']}",
         "verifier": f"{c['emails_verifies']} sur {c['emails']}",
@@ -291,7 +331,7 @@ def avancement(connexion: sqlite3.Connection, travail: Travail) -> dict:
                     "compte": e.message or (en_direct.get(e.cle, "") if e.etat == EN_COURS else e.etat)}
                    for e in travail.etapes],
         "comptes": comptes,
-        "avertissements": [a for a in travail.avertissements if not a.startswith("Traceback")],
+        "avertissements": messages_pour_le_cgp(travail),
         "erreur": travail.erreur,
         "premiers_resultats": comptes["selectionnes"] > 0,
     }

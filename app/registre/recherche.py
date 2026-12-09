@@ -159,8 +159,11 @@ def _enregistrer_dirigeant(connexion, siren, dirigeant, lu_le):
 
 async def lancer_recherche(connexion: sqlite3.Connection, ville: str, rayon_km: int,
                            metiers: list[str], transport: httpx.AsyncBaseTransport | None = None,
-                           rythme: Rythme | None = None) -> Bilan:
-    """Cherche les cabinets des métiers choisis autour de la ville et les enregistre."""
+                           rythme: Rythme | None = None, progres=None) -> Bilan:
+    """Cherche les cabinets des métiers choisis autour de la ville et les enregistre.
+
+    progres(trouves, codes_faits, codes_total), si donné, est appelé après chaque code NAF
+    (affichage en direct de l'écran 2)."""
     if not 1 <= rayon_km <= RAYON_MAX:
         raise ValueError(f"Le rayon doit être entre 1 et {RAYON_MAX} km.")
     inconnus = [m for m in metiers if m not in M.METIERS]
@@ -181,15 +184,20 @@ async def lancer_recherche(connexion: sqlite3.Connection, ville: str, rayon_km: 
         )
         bilan = Bilan(recherche_id=curseur.lastrowid, lieu=lieu, rayon_km=rayon_km)
 
+        codes_total = sum(len(M.FAMILLES[c].codes) for c in familles)
+        codes_faits = deja_listes = 0
         for cle in familles:
             famille = M.FAMILLES[cle]
             debut_famille, requetes_avant = time.monotonic(), rythme.requetes
             trouvees: dict[str, dict] = {}
             for code in famille.codes:  # un code par requête
+                codes_faits += 1
                 try:
                     zone = await lister_zone(client, rythme, lieu.latitude, lieu.longitude, rayon_km, code)
                 except CodeRefuse as refus:
                     bilan.avertissements.append(f"{refus}. Code ignoré.")
+                    if progres:
+                        progres(deja_listes + len(trouvees), codes_faits, codes_total)
                     continue
                 if zone.incomplete:
                     bilan.incomplete = True
@@ -199,6 +207,8 @@ async def lancer_recherche(connexion: sqlite3.Connection, ville: str, rayon_km: 
                     )
                 for siren, entreprise in zone.entreprises.items():
                     trouvees.setdefault(siren, entreprise)
+                if progres:
+                    progres(deja_listes + len(trouvees), codes_faits, codes_total)
 
             for entreprise in trouvees.values():
                 if entreprise.get("etat_administratif") != "A":
@@ -230,6 +240,7 @@ async def lancer_recherche(connexion: sqlite3.Connection, ville: str, rayon_km: 
                 ligne.courtiers_probables += int(courtier)
 
             connexion.commit()
+            deja_listes += len(trouvees)
             bilan.duree_famille[cle] = time.monotonic() - debut_famille
             bilan.requetes_famille[cle] = rythme.requetes - requetes_avant
 

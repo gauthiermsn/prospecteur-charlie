@@ -66,3 +66,42 @@ def test_selection_par_lots_de_150(base):
     assert not {c.siren for c in premier} & {c.siren for c in deuxieme}
     assert base.execute("SELECT MAX(rang) FROM selections").fetchone()[0] == 320
     assert base.execute("SELECT raison FROM selections WHERE rang = 1").fetchone()[0].endswith("créé en 2010")
+
+
+# ---------- Lot B : répartition équilibrée, faux courtiers ----------
+
+from app.selection import Choix, pas_un_courtier, repartir
+
+
+def _choix(categorie, n, debut=0):
+    return [Choix(f"{categorie[:3]}{i:06d}", f"{categorie} {i}", categorie, 0.1 * i, "2000-01-01", "")
+            for i in range(debut, debut + n)]
+
+
+def test_repartition_a_parts_egales():
+    tous = _choix("médecin", 80) + _choix("notaire", 40) + _choix("avocat", 40)
+    lot = repartir(tous, 30)
+    from collections import Counter
+    assert Counter(c.categorie for c in lot) == {"médecin": 10, "notaire": 10, "avocat": 10}
+    # dans chaque métier, les plus proches
+    assert {c.siren for c in lot if c.categorie == "notaire"} == {f"not{i:06d}" for i in range(10)}
+
+
+def test_places_restantes_donnees_aux_autres():
+    tous = _choix("médecin", 80) + _choix("notaire", 1) + _choix("avocat", 4)
+    lot = repartir(tous, 30)
+    from collections import Counter
+    assert Counter(c.categorie for c in lot) == {"médecin": 25, "notaire": 1, "avocat": 4}
+    assert len(repartir(tous, 500)) == 85
+    lot = repartir(_choix("médecin", 10) + _choix("notaire", 10) + _choix("avocat", 10), 10,
+                   ["notaire", "avocat", "médecin"])
+    assert Counter(c.categorie for c in lot) == {"notaire": 4, "avocat": 3, "médecin": 3}
+    assert [c.distance_km for c in lot] == sorted(c.distance_km for c in lot)   # ordre final : distance
+
+
+def test_faux_courtiers():
+    for nom in ("Comptoir régional de bourse et de change", "Or en Cash", "Bureau de change",
+                "Numismatique du Nord", "CPOR Devises"):
+        assert pas_un_courtier(nom), nom
+    for nom in ("Courtage Crédit Lille", "Horizon Financement", "Orpi Crédit", "Sorbonne Courtage"):
+        assert not pas_un_courtier(nom), nom

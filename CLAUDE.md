@@ -211,4 +211,12 @@ Réponses de Gauthier aux questions de la nuit (9 décembre 2026), appliquées :
 - app/donnees_fictives.py supprimé. Une recherche à la fois. Écrans vérifiés à l'œil le 9/12 (un défaut, dans la prochaine consigne).
 - Sans suite depuis 6 mois : la liste des cabinets concernés est affichée avant de confirmer ; seuls les cabinets montrés sont supprimés.
 - Licences OFL 1.1 officielles dans docs/licences/ (embarquées dans le .exe). Python 3.13. Fenêtre console suffisante. Pas de signature pour l'instant. Gauthier testera lui-même le coffre Windows depuis Réglages.
-Prochaine étape : la prochaine consigne de Gauthier.
+Lot B (9 décembre 2026, consigne lot-b.md ; plan dans docs/plans/lot-b.md) :
+Partie 5 (corrections du test de Toulouse, 10 049 cabinets, 7 sites sur 150) faite :
+- app/selection.py : repartir() = 150 places à parts égales entre les métiers cochés, places non remplies données aux autres ; dans chaque métier tranches de 1 km puis ancienneté ; ordre final distance puis ancienneté. Faux courtiers 66.19B écartés par le nom (bourse, change, or, numismatique, monnaies, métaux précieux, devises, lingots, transfert d'argent), raison « pas un courtier en crédit ».
+- app/journal.py : messages techniques (code NAF refusé, traces, erreurs HTTP) dans journal.txt du dossier de données ; pour_le_cgp() ne montre que l'utile (« Carte OpenStreetMap indisponible, réessayez plus tard. », zone trop dense…).
+- Étape « Lister » : nombre de cabinets trouvés en direct et barre qui avance (rappel progres() de lancer_recherche, par code NAF).
+- OpenStreetMap surchargé : reessayer_osm() après la lecture des sites (cabinets sans site sûr), puis lecture des nouveaux sites.
+- Boutons : un long libellé passe à la ligne. Captures d'écran possibles hors ligne avec Edge sans fenêtre (msedge --headless=new --screenshot=… sur un serveur de démo).
+- tests/test_lot_b_corrections.py, tests/test_selection.py (répartition, faux courtiers).
+Prochaine étape : parties 1 à 4 du lot B.

@@ -55,6 +55,7 @@ class Bilan:
     recherches_serper: int = 0
     telephones_osm: int = 0
     deja_traites: int = 0
+    osm_indisponible: bool = False     # Overpass surchargé : un nouvel essai est fait plus tard
     avertissements: list[str] = field(default_factory=list)
     duree: float = 0.0
 
@@ -126,6 +127,7 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
                 client_api, recherche["latitude"], recherche["longitude"],
                 recherche["rayon_km"] + osm.DISTANCE_MAX_KM, sommeil=sommeil)
         except osm.OverpassIndisponible as erreur:
+            bilan.osm_indisponible = True
             bilan.avertissements.append(str(erreur))
         bilan.lieux_osm = len(lieux)
 
@@ -204,4 +206,67 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
         await asyncio.gather(*(traiter(cab) for cab in cabinets))
 
     bilan.duree = time.monotonic() - debut
+    return bilan
+
+
+@dataclass
+class BilanReessai:
+    lieux_osm: int = 0
+    sites: int = 0
+    telephones: int = 0
+    indisponible: bool = False
+    avertissements: list[str] = field(default_factory=list)
+
+
+async def reessayer_osm(connexion: sqlite3.Connection, recherche_id: int, *,
+                        transport_api: httpx.AsyncBaseTransport | None = None,
+                        transport_sites: httpx.AsyncBaseTransport | None = None,
+                        politesse: Politesse | None = None, sommeil=asyncio.sleep,
+                        paralleles: int = PARALLELES) -> BilanReessai:
+    """Nouvel essai OpenStreetMap quand la carte était surchargée au premier passage
+    (test de Toulouse) : pour les cabinets sans site sûr, un site ou un téléphone trouvé
+    maintenant est ajouté. Un site trouvé remplace « non trouvé » ou « douteux »."""
+    bilan = BilanReessai()
+    politesse = politesse or Politesse()
+    recherche = connexion.execute(
+        "SELECT latitude, longitude, rayon_km, ville FROM recherches WHERE id = ?", (recherche_id,)).fetchone()
+    cabinets = connexion.execute(
+        """SELECT c.siren, c.nom, e.latitude, e.longitude, e.commune
+           FROM selections s JOIN cabinets c ON c.siren = s.siren
+           JOIN etablissements e ON e.siren = c.siren
+           LEFT JOIN sites si ON si.siren = c.siren
+           WHERE s.recherche_id = ? AND COALESCE(si.statut, '') != ?
+           GROUP BY c.siren ORDER BY s.rang""", (recherche_id, TROUVE)).fetchall()
+    if not cabinets:
+        return bilan
+    async with nouveau_client(transport_api) as client_api,             client_sites(USER_AGENT, transport_sites) as client_web:
+        try:
+            lieux = await osm.lieux_de_la_zone(
+                client_api, recherche["latitude"], recherche["longitude"],
+                recherche["rayon_km"] + osm.DISTANCE_MAX_KM, sommeil=sommeil)
+        except osm.OverpassIndisponible as erreur:
+            bilan.indisponible = True
+            bilan.avertissements.append(str(erreur))
+            return bilan
+        bilan.lieux_osm = len(lieux)
+        limite = asyncio.Semaphore(paralleles)
+
+        async def un(cab):
+            lieu = osm.rapprocher(cab["nom"], cab["latitude"], cab["longitude"], lieux)
+            if not lieu:
+                return
+            if _telephone_osm(connexion, cab["siren"], lieu):
+                bilan.telephones += 1
+            if not lieu.url:
+                return
+            async with limite:
+                verdict = await verifier(client_web, politesse, lieu.url, cab["nom"],
+                                         cab["commune"] or recherche["ville"])
+            if verdict.statut == TROUVE:
+                connexion.execute("DELETE FROM sites WHERE siren = ?", (cab["siren"],))
+                _enregistrer(connexion, cab["siren"], TROUVE, verdict.url, SOURCE_OSM,
+                             verdict.raison + " (second essai OpenStreetMap)")
+                bilan.sites += 1
+
+        await asyncio.gather(*(un(cab) for cab in cabinets))
     return bilan

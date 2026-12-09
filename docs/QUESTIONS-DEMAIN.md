@@ -102,3 +102,16 @@ automatique (code gardé, désactivé ; bouton « Voir sur LinkedIn » à venir)
 13 donnees_fictives.py supprimé · 14 OK · 15 écrans vérifiés · 16 liste affichée avant de
 confirmer · 17 licences OFL ajoutées (docs/licences/) · 18 OK · 19 Python 3.13 ·
 20 OK · 21 test du coffre par Gauthier · 22 pas de signature.
+
+## Lot B
+
+1. **Faux courtiers (66.19B)** : écartés quand le nom contient bourse, change, or,
+   numismatique, monnaie, métaux précieux, devises, lingot ou transfert d'argent. Un vrai
+   courtier dont le nom contient un de ces mots serait écarté à tort (rare). Idée pour plus
+   tard : vérifier chaque courtier dans le registre ORIAS des intermédiaires (inscription
+   IOBSP obligatoire pour un courtier en crédit) ; l'ORIAS n'a pas de fichier ouvert
+   téléchargeable, seulement une recherche une par une : à étudier.
+2. **Répartition des 150** : l'ordre final reste « distance puis ancienneté » sur
+   l'ensemble (les métiers sont mélangés). Autre option : grouper par métier.
+3. **Journal technique** : fichier journal.txt dans le dossier de données, jamais effacé
+   automatiquement (il grossit lentement). Autre option : le vider au-delà de 1 Mo.
