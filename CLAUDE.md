@@ -219,4 +219,11 @@ Partie 5 (corrections du test de Toulouse, 10 049 cabinets, 7 sites sur 150) fai
 - OpenStreetMap surchargé : reessayer_osm() après la lecture des sites (cabinets sans site sûr), puis lecture des nouveaux sites.
 - Boutons : un long libellé passe à la ligne. Captures d'écran possibles hors ligne avec Edge sans fenêtre (msedge --headless=new --screenshot=… sur un serveur de démo).
 - tests/test_lot_b_corrections.py, tests/test_selection.py (répartition, faux courtiers).
-Prochaine étape : parties 1 à 4 du lot B.
+Partie 1 (sources officielles ouvertes) faite :
+- Vérifié sur data.gouv.fr le 9/12/2026 (Licence Ouverte 2.0) : Annuaire Santé RPPS (ANS, quotidien, ps-libreacces-personne-activite.txt ≈ 835 Mo, 56 colonnes, séparateur |) ; FINESS « Structures » nouvelle génération (ANS, quotidien, JSON .gz ≈ 52 Mo, 767 Mo décompressé ; l'ancien CSV FINESS est arrêté depuis mai 2026) ; Annuaire des avocats du CNB (mensuel, CSV cp1252 ≈ 9,5 Mo, 14 colonnes, pas de téléphone). Aucun annuaire ouvert pour les notaires ni les experts-comptables.
+- app/officiel/fichiers.py : SOURCES, fichier trouvé par l'API data.gouv.fr (adresse data.gouv.fr seulement), lu en continu (LecteurJSON pour FINESS), import en une transaction dans officiel.sqlite (dossier de données) ; colonnes gardées : santé 20, officines 9, avocats 10. Santé : professions 10/40/21, hôpitaux et cliniques écartés. etat_des_sources() (mise à jour conseillée après 30 jours).
+- Chiffres réels (fichiers du 8/12/2026, import local) : santé 339 558 lignes gardées (médecins 217 786, dentistes 57 027, pharmaciens 64 745) en ~35 s ; officines ouvertes 19 869 (17 111 avec téléphone) ; avocats 81 476 (71 191 avec SIREN). officiel.sqlite : 116 Mo.
+- app/officiel/rattachement.py : lien sûr seulement (SIREN/SIRET ; FINESS pour les pharmaciens ; sinon même code postal + même nom de structure ou, pour un EI, même nom + prénom, et une seule correspondance). Téléphones FIXES seulement (source « Annuaire Santé » ou « FINESS », page data.gouv.fr, date du fichier) ; table professionnels (profession, spécialité/savoir-faire, rôle, mode ou barreau).
+- Moteur : à l'étape « Préparer les fiches », téléchargement au premier besoin (Dependances.officiel_auto, transport_officiel) puis rattachement. Réglages : panneau « Annuaires officiels » (télécharger / mettre à jour, progression ; app/officiel/gestion.py ; /api/officiel).
+- tests/test_officiel.py + tests/donnees_officielles/ (en-tête réel, lignes fictives).
+Prochaine étape : parties 2 à 4 du lot B.

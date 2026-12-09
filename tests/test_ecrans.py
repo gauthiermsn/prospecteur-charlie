@@ -60,7 +60,7 @@ def dependances(cle_reoon=None):
         transport_sites=_transport_public(PAGES_WEB, {"intranet.test": "10.0.0.5"}),
         politesse=Politesse(horloge=rapide.horloge, sommeil=rapide.sommeil),
         rythme_api=Rythme(1000, horloge=rapide.horloge, sommeil=rapide.sommeil),
-        sommeil=rapide.sommeil, cle_serper=None, cle_reoon=cle_reoon)
+        sommeil=rapide.sommeil, cle_serper=None, cle_reoon=cle_reoon, officiel_auto=False)
 
 
 @pytest.fixture

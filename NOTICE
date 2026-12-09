@@ -157,3 +157,25 @@ Fichiers de tiers copiés dans le projet (plus aucun chargement depuis internet)
   docs/licences/OFL-Inter.txt et docs/licences/OFL-Instrument-Serif.txt
   (copiés depuis les dépôts officiels ci-dessus le 9/12/2026), et embarqué
   dans le .exe.
+
+--------------------------------------------------------------------------------
+Données publiques utilisées (téléchargées par l'application, jamais dans ce dépôt)
+--------------------------------------------------------------------------------
+
+Licence Ouverte / Open Licence version 2.0 (Etalab) :
+https://www.etalab.gouv.fr/licence-ouverte-open-licence
+Réutilisation libre, y compris commerciale, en citant la source et la date de mise à jour.
+L'application garde la source et la date sur chaque information reprise.
+
+  - Annuaire Santé, « Extractions des données en libre accès des professionnels
+    intervenant dans le système de santé (RPPS) », Agence du numérique en santé,
+    mis à jour chaque jour. Fichier « ps-libreacces-personne-activite.txt ».
+    https://www.data.gouv.fr/datasets/annuaire-sante-extractions-des-donnees-en-libre-acces-des-professionnels-intervenant-dans-le-systeme-de-sante-rpps
+  - FINESS - Structures (flux nouvelle génération), Agence du numérique en santé,
+    mis à jour chaque jour (JSON compressé).
+    https://www.data.gouv.fr/datasets/finess-structures-1
+  - Annuaire des avocats de France, Conseil national des barreaux, mis à jour
+    chaque mois (CSV).
+    https://www.data.gouv.fr/datasets/annuaire-des-avocats-de-france
+  - API Recherche d'entreprises (recherche-entreprises.api.gouv.fr) et géocodage
+    de l'IGN (data.geopf.fr), déjà utilisés depuis l'étape 2.

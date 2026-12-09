@@ -173,6 +173,24 @@ CREATE TABLE IF NOT EXISTS personnes (
     lu_le             TEXT NOT NULL
 );
 
+-- Professionnels d'une structure, d'après les sources officielles (lot B) :
+-- Annuaire Santé (RPPS), annuaire des avocats (CNB). Remplacés à chaque rattachement.
+CREATE TABLE IF NOT EXISTS professionnels (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    siren       TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    identifiant TEXT,                  -- « RPPS 10000000000 »
+    civilite    TEXT,
+    prenom      TEXT,
+    nom         TEXT,
+    profession  TEXT,
+    specialite  TEXT,                  -- savoir-faire (santé) ou spécialités (avocats)
+    role        TEXT,                  -- titulaire, adjoint, associé… / avocat, prête serment en…
+    mode        TEXT,                  -- mode d'exercice (santé) ou barreau (avocats)
+    source      TEXT NOT NULL,
+    source_url  TEXT NOT NULL,
+    lu_le       TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS telephones (
     siren      TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
     numero     TEXT NOT NULL,           -- « 03 20 00 00 00 »

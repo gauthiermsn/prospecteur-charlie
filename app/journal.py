@@ -35,11 +35,20 @@ def noter(chemin_base: Path | str | None, messages: list[str]) -> None:
         _journal.warning("journal impossible à écrire")
 
 
+SOURCES_OFFICIELLES = ("Annuaire Santé", "FINESS", "Annuaire des avocats (CNB)")
+
+
 def pour_le_cgp(messages: list[str]) -> list[str]:
     """Les messages à montrer, traduits et sans doublon."""
     montres: list[str] = []
     for m in messages:
         texte = m
+        source = next((s for s in SOURCES_OFFICIELLES if m.startswith(s + " :")), None)
+        if source:      # détail technique du téléchargement : au journal seulement
+            texte = f"{source} indisponible pour l'instant, réessayez plus tard (Réglages)."
+            if texte not in montres:
+                montres.append(texte)
+            continue
         for morceau, traduction in TRADUCTIONS:
             if morceau in m:
                 texte = traduction

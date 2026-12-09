@@ -65,6 +65,26 @@
     </section>
 
     <section class="panneau">
+      <h2 class="panneau-titre">Annuaires officiels</h2>
+      <p class="texte-panneau">Fichiers publics et gratuits (Licence Ouverte), téléchargés une fois sur cet ordinateur. Ils donnent des numéros et les professionnels de chaque cabinet. Sinon, ils sont téléchargés à la première recherche qui en a besoin.</p>
+      <ul class="liste-sources">
+        <template x-for="s in r.officiel" :key="s.cle">
+          <li>
+            <div>
+              <strong x-text="s.nom"></strong>
+              <span class="aide" x-text="' · ' + s.producteur"></span>
+              <p class="aide" x-text="s.present ? ('Données du ' + (s.date_donnees || s.importe_le) + ' · ' + s.lignes.toLocaleString('fr-FR') + ' lignes' + (s.a_mettre_a_jour ? ' · plus d’un mois : mise à jour conseillée' : '')) : ('Pas encore téléchargé (' + s.taille + ')')"></p>
+              <p class="aide" x-show="telechargements[s.cle]" x-text="texteTelechargement(s.cle)"></p>
+            </div>
+            <button class="bouton" type="button" :class="{ 'bouton-plein': !s.present || s.a_mettre_a_jour }"
+                    :disabled="telechargements[s.cle] && telechargements[s.cle].etat === 'en cours'"
+                    @click="telecharger(s.cle)" x-text="s.present ? 'Mettre à jour' : 'Télécharger'"></button>
+          </li>
+        </template>
+      </ul>
+    </section>
+
+    <section class="panneau">
       <h2 class="panneau-titre">Vos données</h2>
       <p class="texte-panneau">Tout est enregistré sur cet ordinateur, dans un seul fichier. Rien n'est envoyé à Charlie Club ni à une IA.</p>
       <p class="aide" x-text="r.cabinets + ' cabinet(s) · ' + r.taille_mo + ' Mo · ' + r.dossier"></p>
@@ -103,6 +123,33 @@
       saisie: { reoon: "", serper: "" },
       dossier: window.REGLAGES.dossier,
       voirSansSuite: false,
+      telechargements: {},
+      texteTelechargement(cle) {
+        const t = this.telechargements[cle];
+        if (!t) return "";
+        if (t.etat === "en cours") return "Téléchargement en cours… " + t.mo + " Mo";
+        return t.message;
+      },
+      async telecharger(cle) {
+        try {
+          await api("POST", "/api/officiel/" + cle, {});
+          this.telechargements[cle] = { etat: "en cours", mo: 0, message: "" };
+          this.suivre();
+        } catch (e) { this.$dispatch("message", e.message); }
+      },
+      async suivre() {
+        if (this._suivi) return;
+        this._suivi = setInterval(async () => {
+          try {
+            const etat = await api("GET", "/api/officiel");
+            this.telechargements = etat.telechargements;
+            this.r.officiel = etat.sources;
+            if (!Object.values(etat.telechargements).some(t => t.etat === "en cours")) {
+              clearInterval(this._suivi); this._suivi = null;
+            }
+          } catch (e) { clearInterval(this._suivi); this._suivi = null; }
+        }, 1500);
+      },
       async enregistrerPlafond() {
         try {
           this.r.plafond_reoon = (await api("POST", "/api/reglages/plafond-reoon", { plafond: this.r.plafond_reoon })).plafond_reoon;

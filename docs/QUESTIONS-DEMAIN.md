@@ -115,3 +115,21 @@ confirmer · 17 licences OFL ajoutées (docs/licences/) · 18 OK · 19 Python 3.
    l'ensemble (les métiers sont mélangés). Autre option : grouper par métier.
 3. **Journal technique** : fichier journal.txt dans le dossier de données, jamais effacé
    automatiquement (il grossit lentement). Autre option : le vider au-delà de 1 Mo.
+4. **Annuaire Santé : 835 Mo à télécharger** (une fois, puis une mise à jour conseillée
+   par mois). Gardé : 116 Mo sur le disque. Autre option : l'« API tabulaire » de
+   data.gouv.fr, qui permet d'interroger le fichier commune par commune sans tout
+   télécharger (plus léger, mais dépend d'un service en ligne à chaque recherche).
+5. **Numéros des annuaires officiels** : fixes seulement, comme pour OpenStreetMap (un
+   portable publié dans l'Annuaire Santé est ignoré). Les adresses e-mail des structures
+   de l'Annuaire Santé (≈ 24 000 pour les pharmaciens) ne sont PAS reprises pour
+   l'instant : à décider.
+6. **Notaires et experts-comptables** : aucun annuaire ouvert sur data.gouv.fr
+   (vérifié le 9/12/2026). Les annuaires des ordres (notaires.fr, experts-comptables.fr)
+   ne sont pas sous licence ouverte : non utilisés.
+7. **Avocats (CNB)** : pas de téléphone dans le fichier, mais les avocats de chaque
+   structure, leurs spécialités certifiées (5 018 avocats en ont) et leur date de
+   serment. Utile aussi pour repérer les « avocats d'affaires » (droit des sociétés,
+   fiscal, commercial) : pas encore utilisé pour la sélection.
+8. **Rattachement par le nom** : seulement si une seule structure (ou une seule
+   personne) correspond dans le même code postal. Des homonymes empêchent le lien
+   (on préfère ne rien mettre).
