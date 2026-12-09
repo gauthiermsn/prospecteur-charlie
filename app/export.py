@@ -25,7 +25,7 @@ COLONNES_PROSPECTS = (
     ("Décideur", 22), ("Titre", 24), ("Téléphone", 16), ("E-mail", 32), ("Fiabilité de l'e-mail", 22),
     ("Site", 32), ("Signaux", 36), ("Contexte", 28), ("Créé le", 12), ("Effectif", 22),
     ("Chiffre d'affaires", 18), ("Suivi", 14), ("Date du RDV", 16), ("Notes", 50), ("Source du registre", 30),
-    ("Lu le", 20),
+    ("Lu le", 20), ("Contexte en phrases", 70),
 )
 COLONNES_CONTACTS = (("Cabinet", 34), ("SIREN", 12), ("Sorte", 14), ("Valeur", 40), ("Détail", 40),
                      ("Source", 34), ("Page", 46), ("Lu le", 20))
@@ -62,18 +62,30 @@ def classeur(connexion: sqlite3.Connection) -> bytes:
                  p["decideur"], p["decideur_titre"], p["telephone"], p["email"], p["email_fiabilite"],
                  p["site"], ", ".join(p["signaux"]), p["contexte_court"], f.valeur("Depuis"),
                  f.valeur("Effectif"), f.valeur("Chiffre d'affaires"), suivi["statut"], suivi["date_rdv"],
-                 notes, f.source, f.lu_le]
+                 notes, f.source, f.lu_le, f.phrase]
         prospects.append([_texte(v) for v in ligne])
         for sorte, elements in (("Décideur", f.decideurs), ("Dirigeant", f.dirigeants), ("Téléphone", f.telephones),
                                 ("E-mail", f.emails), ("LinkedIn", f.linkedin), ("Signal", f.signaux)):
             for e in elements:
                 contacts.append([_texte(v) for v in (p["nom"], p["siren"], sorte, e.valeur, e.detail, e.source,
                                                      e.url or "", e.date)])
+        for pro in connexion.execute("SELECT * FROM professionnels WHERE siren = ? ORDER BY id", (p["siren"],)):
+            contacts.append([_texte(v) for v in (
+                p["nom"], p["siren"], "Professionnel", f"{pro['prenom']} {pro['nom']}",
+                " · ".join(x for x in (pro["profession"], pro["role"], pro["specialite"]) if x),
+                pro["source"], pro["source_url"], pro["lu_le"])])
+        for personne in f.personnes:
+            for s in personne.autres_societes:
+                contacts.append([_texte(v) for v in (
+                    p["nom"], p["siren"], "Autre société", s["nom"],
+                    f"{personne.nom_affiche} · {s['libelle']} · créée en {(s['date_creation'] or '')[:4] or 'date non publiée'}",
+                    s["source"], f"https://annuaire-entreprises.data.gouv.fr/entreprise/{s['siren']}", s["lu_le"])])
         if f.site and f.site.url:
             contacts.append([_texte(v) for v in (p["nom"], p["siren"], "Site", f.site.valeur, "", f.site.source,
                                                  f.site.url, f.site.date)])
-    for cellule in prospects["T"][1:]:
-        cellule.alignment = Alignment(wrap_text=True, vertical="top")
+    for colonne in ("T", "W"):
+        for cellule in prospects[colonne][1:]:
+            cellule.alignment = Alignment(wrap_text=True, vertical="top")
 
     lisez = wb.create_sheet("Lisez-moi")
     lisez.column_dimensions["A"].width = 110

@@ -32,6 +32,7 @@
     <div class="pile">
       <section class="panneau">
         <h2 class="panneau-titre">Contexte</h2>
+        {% if f.phrase %}<p class="phrase-contexte">{{ f.phrase }}</p>{% endif %}
         <dl class="contexte">
           {% for i in f.infos %}
           <div>

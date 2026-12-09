@@ -37,6 +37,8 @@ def test_export_excel_avec_sources_et_dates(client_banc):
     assert alpha["Notes"].endswith("'=SOMME(A1:A9) piège") is False and "=SOMME" in alpha["Notes"]
     assert not str(alpha["Notes"]).startswith("=")                  # jamais exécuté comme une formule
     assert alpha["Source du registre"] == "banc" and alpha["Lu le"]
+    assert alpha["Contexte en phrases"].startswith("Office notarial créé en")          # lot B
+    assert feuille.cell(row=2, column=titres.index("Contexte en phrases") + 1).alignment.wrap_text
     contacts = classeur["Contacts"]
     entete = [c.value for c in contacts[1]]
     assert entete[-3:] == ["Source", "Page", "Lu le"]

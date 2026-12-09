@@ -629,3 +629,5 @@ textarea.champ { resize: vertical; min-height: 70px; }
 .infos-personne li { margin: 3px 0; overflow-wrap: anywhere; }
 .infos-personne li.detail { color: var(--secondaire); }
 .fiche-personne .etiquette-champ { margin-top: 8px; }
+
+.phrase-contexte { margin: 0 0 14px; line-height: 1.55; }

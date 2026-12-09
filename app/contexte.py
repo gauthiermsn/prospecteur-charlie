@@ -114,6 +114,7 @@ class Fiche:
     linkedin: list[Element] = field(default_factory=list)
     signaux: list[Element] = field(default_factory=list)
     personnes: list = field(default_factory=list)              # « qui est qui » (app/personnes.py)
+    phrase: str = ""                                            # contexte en phrases (lot B, sans IA)
     source: str = ""
     lu_le: str = ""
 
@@ -261,7 +262,82 @@ def fiche(connexion: sqlite3.Connection, siren: str, recherche_id: int | None = 
         for s in q("SELECT * FROM signaux WHERE siren = ? ORDER BY signal")]
     from app.personnes import personnes_du_cabinet
     resultat.personnes = personnes_du_cabinet(connexion, siren)
+    finances = connexion.execute(
+        "SELECT annee, chiffre_affaires FROM finances WHERE siren = ? AND chiffre_affaires IS NOT NULL "
+        "ORDER BY annee DESC", (siren,)).fetchall()
+    resultat.phrase = phrase_contexte(
+        categorie=c["categorie"], date_creation=c["date_creation"], tranche=c["tranche_effectif"],
+        distance_km=etab["distance_km"] if etab else None, personnes=resultat.personnes,
+        finances=[(f["annee"], f["chiffre_affaires"]) for f in finances],
+        specialites=[s.valeur for s in specialites], site_lu=bool(lecture and lecture["statut"] == "lu"),
+        aujourdhui=aujourdhui)
     return resultat
+
+
+# ---------- Contexte en phrases (lot B) : phrases types, sans IA, rien d'inventé ----------
+
+DESIGNATIONS = {
+    "notaire": "Office notarial", "avocat": "Cabinet d'avocats", "autre juridique": "Structure juridique",
+    "expert-comptable": "Cabinet d'expertise comptable", "agent immobilier": "Agence immobilière",
+    "courtier": "Cabinet de courtage", "médecin": "Cabinet médical", "dentiste": "Cabinet dentaire",
+    "pharmacie": "Pharmacie", "ingénierie": "Bureau d'ingénierie",
+}
+
+
+def _distance(km: float | None) -> str:
+    if km is None:
+        return "distance non publiée"
+    if km < 1:
+        return f"à {km:.1f} km".replace(".", ",")
+    return f"à {round(km)} km"
+
+
+def phrase_contexte(*, categorie: str, date_creation: str | None, tranche: str | None,
+                    distance_km: float | None, personnes: list, finances: list[tuple[str, int]],
+                    specialites: list[str], site_lu: bool, aujourdhui: date | None = None) -> str:
+    """« Cabinet d'avocats créé en 1981 (45 ans), 1 ou 2 salariés, à 1 km. Dirigé par … »"""
+    aujourdhui = aujourdhui or date.today()
+    morceaux = []
+    publiee = date_creation_publiee(date_creation)
+    if publiee:
+        jour = date.fromisoformat(publiee)
+        ans = aujourdhui.year - jour.year - ((aujourdhui.month, aujourdhui.day) < (jour.month, jour.day))
+        creation = f"créé en {jour.year} ({'moins d’un an' if ans < 1 else f'{ans} an' + ('s' if ans > 1 else '')})"
+    else:
+        creation = "date de création non publiée"
+    libelle = M.TRANCHES.get(tranche or "")
+    debut = DESIGNATIONS.get(categorie, "Cabinet")
+    morceaux.append(f"{debut} {creation}, {libelle if libelle else 'effectif non publié'}, {_distance(distance_km)}.")
+
+    decideurs = [p for p in personnes if p.decideur][:2]
+    if decideurs:
+        noms = []
+        for p in decideurs:
+            texte = p.nom_affiche
+            if p.autres_societes:
+                texte += f", qui dirige aussi {p.resume_autres},"
+            noms.append(texte)
+        phrase = "Dirigé par " + " et ".join(noms)
+        morceaux.append(phrase.rstrip(",") + ".")
+    else:
+        morceaux.append("Dirigeant non publié.")
+
+    if finances:
+        annee, ca = finances[0]
+        texte = f"Chiffre d'affaires {annee} : {montant(ca)}"
+        if len(finances) > 1:
+            texte += f" ({finances[1][0]} : {montant(finances[1][1])})"
+        else:
+            texte += " (années précédentes non publiées)"
+        morceaux.append(texte + ".")
+    else:
+        morceaux.append("Chiffre d'affaires non publié.")
+
+    if specialites:
+        morceaux.append("Spécialités lues sur le site : " + ", ".join(specialites) + ".")
+    elif site_lu:
+        morceaux.append("Spécialités : non publiées sur le site.")
+    return " ".join(morceaux)
 
 
 def resume_court(f: Fiche) -> str:

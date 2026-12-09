@@ -231,4 +231,8 @@ Partie 2 (« qui est qui ») faite :
 - app/registre/autres_societes.py : API Recherche d'entreprises /search (nom_personne, prenoms_personne = premier prénom, type_personne=dirigeant, departement) pour 2 dirigeants par cabinet ; gardé seulement si même nom + même premier prénom d'une personne physique ET siège dans le même département, société active, pas le cabinet lui-même. Tables autres_societes (libellé SCI / holding / activité) et autres_societes_cherchees (pas de relance). Aucune date de naissance lue ni gardée. Appelé à l'étape « Préparer les fiches » (Dependances.autres_societes).
 - Fiche : bloc « Les personnes » (rôles et détails avec source, « Dirige aussi », profil LinkedIn s'il existe).
 - tests/test_personnes.py, tests/donnees_api/dirigeant_autres_societes.json.
-Prochaine étape : parties 3 et 4 du lot B.
+Partie 3 (contexte en phrases) faite :
+- app/contexte.py : phrase_contexte() (phrases types, sans IA) → Fiche.phrase : « Cabinet d'avocats créé en 1981 (45 ans), 1 ou 2 salariés, à 1 km. Dirigé par …, qui dirige aussi 2 SCI et une holding. Chiffre d'affaires 2023 : 310 k€ (années précédentes non publiées). Spécialités lues sur le site : … » ; « non publié(e) » pour tout ce qui manque.
+- Affichée en tête du panneau Contexte de la fiche ; export Excel : colonne « Contexte en phrases », lignes « Professionnel » et « Autre société » dans l'onglet Contacts.
+- tests/test_phrase_contexte.py.
+Prochaine étape : partie 4 du lot B.
