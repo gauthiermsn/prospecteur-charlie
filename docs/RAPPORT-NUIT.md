@@ -70,3 +70,71 @@ Plans détaillés : docs/plans/ (lot-a, etape-5 à etape-9).
 ## Les questions
 
 → **[QUESTIONS-DEMAIN.md](QUESTIONS-DEMAIN.md)**
+
+---
+
+# Lot B (9 décembre 2026) : plus de numéros, « qui est qui », corrections de Toulouse
+
+Tout est fait, testé hors ligne, envoyé sur GitHub. **224 tests passent.** Aucun test réel
+sur une ville. Seuls les fichiers officiels de santé et des avocats ont été téléchargés
+(autorisé) pour étudier leur format, hors du dépôt. Choix à valider : section « Lot B » de
+[QUESTIONS-DEMAIN.md](QUESTIONS-DEMAIN.md) (14 points). Plan : docs/plans/lot-b.md.
+
+## Ce qui est fait
+
+| Partie | Commit | En une phrase |
+|---|---|---|
+| 5. Corrections de Toulouse | 30b35a2 | Les 150 sont répartis à parts égales entre les métiers cochés ; faux courtiers (bourse, change, or…) écartés ; messages techniques dans un journal, seuls les messages utiles affichés ; nombre de cabinets trouvés en direct pendant « Lister » ; second essai d'OpenStreetMap s'il était surchargé ; boutons qui passent à la ligne. |
+| 1. Annuaires officiels | 8e54355 | Annuaire Santé (RPPS), FINESS et annuaire des avocats (CNB) : téléchargés au premier besoin ou depuis Réglages, rattachés aux cabinets seulement si le lien est sûr ; téléphones fixes et professionnels de chaque structure, avec source et date. |
+| 2. « Qui est qui » | 63d8717 | Chaque personne une seule fois (registre + site + annuaires), son rôle clair, ses autres sociétés (SCI, holding…) si même nom, même prénom et même département. |
+| 3. Contexte en phrases | 4aeff4c | « Cabinet d'avocats créé en 1981 (45 ans), 1 ou 2 salariés, à 1 km. Dirigé par …, qui dirige aussi 2 SCI et une holding. … » ; « non publié » sinon. Aussi dans l'export Excel. |
+| 4. « Voir sur… » et saisie | 982902c | Boutons Google, LinkedIn, Doctolib (santé) ouverts par toi ; téléphone, e-mail et site modifiables à la main, jamais écrasés. |
+
+## Les chiffres des fichiers officiels (fichiers du 8 décembre 2026)
+
+| Source | Fichier téléchargé | Gardé | Colonnes gardées |
+|---|---|---|---|
+| Annuaire Santé (RPPS) | 835 Mo, 56 colonnes, ≈ 2,4 millions de lignes (toutes professions) | **339 558** lignes : médecins 217 786 (148 693 personnes), dentistes 57 027, pharmaciens 64 745 ; 138 261 lignes avec téléphone | 20 sur 56 |
+| FINESS (structures) | 52 Mo compressé (767 Mo de JSON) | **19 869** pharmacies ouvertes, 17 111 avec téléphone | 9 |
+| Avocats (CNB) | 9,5 Mo | **81 476** avocats, 71 191 avec le SIREN de leur structure, 5 018 avec une spécialité ; pas de téléphone | 10 sur 14 |
+
+- Tout tient dans **officiel.sqlite : 116 Mo** (dossier de données). Import sur cet
+  ordinateur : environ 35 s pour l'Annuaire Santé, 20 s pour FINESS, 1 s pour les avocats
+  (sans compter le temps de téléchargement).
+- 51 420 lignes de pharmaciens sont reliées à une pharmacie ouverte par le numéro FINESS.
+- Notaires et experts-comptables : **aucun annuaire ouvert** trouvé.
+
+## Comment tester
+
+1. Tests automatiques : `.venv\Scripts\python -m pytest -q -p no:cacheprovider` → « 224 passed ».
+2. `.venv\Scripts\python -m app`, puis **Réglages** → panneau « Annuaires officiels » :
+   clique « Télécharger » sur « Annuaire des avocats (CNB) » (10 Mo, rapide) : la taille
+   lue avance, puis « 81 476 lignes gardées » et la date des données. L'Annuaire Santé
+   (840 Mo) prend plusieurs minutes selon ta connexion.
+3. Une **recherche réelle** (quand tu le décides) avec médecins, dentistes, pharmacies ou
+   avocats : à l'étape « Préparer les fiches », tu verras « rattachement des annuaires
+   officiels », puis « … numéros des annuaires officiels ».
+   - **Mes prospects** : les métiers sont équilibrés (ex. 9 métiers → 16 ou 17 chacun) ;
+     petits liens « Google · LinkedIn · Doctolib » sous chaque cabinet.
+   - **Fiche** : la phrase de contexte en haut ; « Les personnes » (rôle, source et date,
+     « Dirige aussi ») ; boutons « Voir sur… » ; « Corriger ou compléter à la main » en
+     bas du panneau téléphones (essaie un numéro, recharge, relance : il reste).
+   - **Recherche en cours** : pendant « Lister les cabinets », le nombre trouvé avance ;
+     plus de message « Le registre refuse le code 69.10Y ».
+   - Le détail technique est dans `journal.txt` (dossier de données, bouton « Ouvrir le
+     dossier » dans Réglages).
+
+## Ce qui reste incertain
+
+- **Recherche des autres sociétés par dirigeant jamais essayée en vrai** (paramètres de
+  l'API d'après sa documentation). Si l'API les refuse, un message s'affiche et la
+  recherche continue. À vérifier au prochain test réel.
+- **Taux de rattachement réel inconnu** : le rattachement par SIREN est sûr ; pour les
+  médecins sans SIRET dans l'annuaire (environ la moitié), il faut le même nom, prénom et
+  code postal. Le prochain test réel donnera le vrai gain de numéros.
+- **Annuaire Santé lourd** (835 Mo à télécharger, 116 Mo gardés) : voir la question 4
+  (autre option : l'API de data.gouv.fr sans téléchargement).
+- **Formats des fichiers officiels** : s'ils changent (colonnes renommées), l'import
+  s'arrête proprement avec un message et l'ancienne version est gardée.
+- **Écrans vérifiés en captures** (Edge sans fenêtre) : fiche, tableau, Réglages, petit
+  écran. Corrigé au passage : les boutons « Télécharger » n'étaient pas cliquables.
