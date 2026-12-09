@@ -115,6 +115,7 @@ class Fiche:
     signaux: list[Element] = field(default_factory=list)
     personnes: list = field(default_factory=list)              # « qui est qui » (app/personnes.py)
     phrase: str = ""                                            # contexte en phrases (lot B, sans IA)
+    saisies: dict = field(default_factory=dict)                 # téléphone, e-mail, site corrigés à la main
     source: str = ""
     lu_le: str = ""
 
@@ -141,6 +142,7 @@ class Fiche:
 
 
 SOURCE_SITE = "site du cabinet"
+SOURCE_SAISIE = "saisi par vous"
 
 
 def fiche(connexion: sqlite3.Connection, siren: str, recherche_id: int | None = None,
@@ -260,6 +262,21 @@ def fiche(connexion: sqlite3.Connection, siren: str, recherche_id: int | None = 
                 # un signal d'absence (« aucun conseiller cité ») vaut pour toutes les pages lues du site
                 s["source_url"] or (info_site.url if s["source"] == "site" else None))
         for s in q("SELECT * FROM signaux WHERE siren = ? ORDER BY signal")]
+    # Corrections saisies par le CGP : en premier, jamais écrasées par une relance (lot B)
+    saisies = {r["champ"]: r for r in q("SELECT * FROM saisies WHERE siren = ?")}
+    if "telephone" in saisies:
+        s = saisies["telephone"]
+        resultat.telephones = [Element(s["valeur"], "corrigé à la main", SOURCE_SAISIE, s["saisi_le"])] + [
+            t for t in resultat.telephones if t.valeur != s["valeur"]]
+    if "email" in saisies:
+        s = saisies["email"]
+        resultat.emails = [Element(s["valeur"], SOURCE_SAISIE, SOURCE_SAISIE, s["saisi_le"])] + [
+            e for e in resultat.emails if e.valeur != s["valeur"]]
+    if "site" in saisies:
+        s = saisies["site"]
+        resultat.site = Info("Site web", s["valeur"], SOURCE_SAISIE, s["saisi_le"], s["valeur"])
+    resultat.saisies = {champ: r["valeur"] for champ, r in saisies.items()}
+
     from app.personnes import personnes_du_cabinet
     resultat.personnes = personnes_du_cabinet(connexion, siren)
     finances = connexion.execute(

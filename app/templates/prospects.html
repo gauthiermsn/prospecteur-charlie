@@ -53,6 +53,11 @@
           <small x-text="[c.metier, c.ville, c.distance_km !== null ? String(c.distance_km).replace('.', ',') + ' km' : ''].filter(Boolean).join(' · ')"></small>
           <small class="type-cible" x-text="c.type + (c.refus_prospection ? ' · refuse la prospection' : '')"></small>
           <small class="signaux-ligne" x-text="c.signaux.join(' · ')"></small>
+          <small class="liens-ligne" @click.stop>
+            <template x-for="l in c.liens" :key="l.court">
+              <a :href="l.url" target="_blank" rel="noopener noreferrer" x-text="l.court" :title="l.libelle"></a>
+            </template>
+          </small>
         </div>
         <div class="col-decideur">
           <strong x-text="c.decideur" style="font-weight: 500;"></strong>

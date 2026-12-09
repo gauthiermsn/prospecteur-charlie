@@ -77,7 +77,7 @@
               <p class="aide" x-show="telechargements[s.cle]" x-text="texteTelechargement(s.cle)"></p>
             </div>
             <button class="bouton" type="button" :class="{ 'bouton-plein': !s.present || s.a_mettre_a_jour }"
-                    :disabled="telechargements[s.cle] && telechargements[s.cle].etat === 'en cours'"
+                    :disabled="!!(telechargements[s.cle] && telechargements[s.cle].etat === 'en cours')"
                     @click="telecharger(s.cle)" x-text="s.present ? 'Mettre à jour' : 'Télécharger'"></button>
           </li>
         </template>

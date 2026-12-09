@@ -130,7 +130,7 @@ def test_prospects_et_fiche_sur_le_banc(client_banc):
     assert "8 prospects" in texte and "Exempleville" in texte
     donnees = json.loads(texte.split("window.CABINETS = ")[1].split(";\n")[0])
     alpha = next(c for c in donnees if c["siren"] == "900000601")
-    assert alpha["decideur"] == "Claire Dupont" and alpha["telephone"] == "03 20 11 22 33"
+    assert alpha["decideur"] == "Claire DUPONT" and alpha["telephone"] == "03 20 11 22 33"
     assert alpha["email"] == "c.dupont@etude-alpha.test" and alpha["email_fiabilite"] == "publiée"
     assert alpha["type"] == "Prescripteur" and {c["type"] for c in donnees} == {"Prescripteur", "Client direct"}
     assert "aucun conseiller en patrimoine cité" not in alpha["signaux"] and "succession" in alpha["signaux"]

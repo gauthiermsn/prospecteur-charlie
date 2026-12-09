@@ -9,7 +9,8 @@
 
 {% block contenu %}
 <script>
-  window.CABINET = {{ {"siren": f.siren, "suivi": suivi.statut, "date_rdv": suivi.date_rdv, "notes": suivi.notes} | tojson }};
+  window.CABINET = {{ {"siren": f.siren, "suivi": suivi.statut, "date_rdv": suivi.date_rdv, "notes": suivi.notes,
+                       "saisies": f.saisies} | tojson }};
 </script>
 
 <div x-data="ficheCabinet()">
@@ -25,6 +26,12 @@
         {% endfor %}
         {% if refus %}<span class="signal signal-neutre">a refusé la prospection commerciale (registre)</span>{% endif %}
       </div>
+      <div class="liens-voir">
+        {% for l in liens %}
+        <a class="bouton" href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.libelle }}</a>
+        {% endfor %}
+      </div>
+      <p class="aide">Ces boutons ouvrent la recherche dans votre navigateur ; l'application ne lit pas ces pages.</p>
     </div>
   </header>
 
@@ -76,6 +83,11 @@
             {% endfor %}
           </ul>
           {% endif %}
+          <p class="liens-personne">
+            {% for l in liens_personnes[p.nom_affiche] if l.court != "Google" %}
+            <a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.libelle }}</a>{% if not loop.last %} · {% endif %}
+            {% endfor %}
+          </p>
           {% if p.linkedin %}
           <p class="lien-profil"><a href="{{ p.linkedin.url }}" target="_blank" rel="noopener noreferrer">Profil LinkedIn</a>
             <small class="source-info">trouvé par {{ p.linkedin.source }} · {{ p.linkedin.date[:10] }}</small></p>
@@ -100,6 +112,19 @@
           <div><small class="source-info">{{ source(e) }}</small></div>
         </div>
         {% else %}<p class="non-publie">E-mail non publié.</p>{% endfor %}
+        <details class="saisie-main" {{ "open" if f.saisies }}>
+          <summary>Corriger ou compléter à la main</summary>
+          <p class="aide">Ce que vous saisissez passe en premier, avec la source « saisi par vous ». Une nouvelle recherche ne l'écrase jamais. Laissez vide pour effacer.</p>
+          <form class="champs-saisie" @submit.prevent="enregistrerSaisies()">
+            <label class="etiquette-champ" for="saisie-tel">Téléphone</label>
+            <input class="champ" id="saisie-tel" type="tel" x-model="saisies.telephone" placeholder="03 20 00 00 00">
+            <label class="etiquette-champ" for="saisie-email">E-mail</label>
+            <input class="champ" id="saisie-email" type="email" x-model="saisies.email" placeholder="contact@cabinet.fr">
+            <label class="etiquette-champ" for="saisie-site">Site</label>
+            <input class="champ" id="saisie-site" type="text" x-model="saisies.site" placeholder="cabinet-dupont.fr">
+            <button class="bouton bouton-plein" type="submit">Enregistrer</button>
+          </form>
+        </details>
       </section>
 
       <section class="panneau sources">
@@ -160,6 +185,18 @@
       suivi: c.suivi,
       dateRdv: c.date_rdv,
       notes: [...c.notes],
+      saisies: { telephone: c.saisies.telephone || "", email: c.saisies.email || "", site: c.saisies.site || "" },
+      async enregistrerSaisies() {
+        try {
+          for (const champ of ["telephone", "email", "site"]) {
+            if ((c.saisies[champ] || "") === this.saisies[champ].trim()) continue;
+            const r = await api("PUT", "/api/cabinets/" + c.siren + "/saisie", { champ: champ, valeur: this.saisies[champ] });
+            c.saisies = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.valeur]));
+          }
+          this.$dispatch("message", "Enregistré.");
+          setTimeout(() => location.reload(), 700);
+        } catch (e) { this.$dispatch("message", e.message); }
+      },
       nouvelleNote: "",
       async changer(statut) {
         const avant = this.suivi;

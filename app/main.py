@@ -23,6 +23,7 @@ from fastapi.templating import Jinja2Templates
 
 from app import base as B
 from app import cgp, prospects, reglages
+from app.liens import liens_voir
 from app.officiel.fichiers import chemin_officiel, etat_des_sources
 from app.officiel.gestion import Gestionnaire
 from app.contexte import NON_PUBLIE, fiche
@@ -257,11 +258,17 @@ def fiche_cabinet(request: Request, siren: str):
         suivi = prospects.lire_suivi(connexion, siren)
         ligne = connexion.execute(
             "SELECT opposition_prospection, source_url FROM cabinets WHERE siren = ?", (siren,)).fetchone()
+        commune = connexion.execute("SELECT commune FROM etablissements WHERE siren = ? LIMIT 1", (siren,)).fetchone()
+        ville = commune[0] if commune else None
+        decideur = next((p for p in f.personnes if p.decideur), None)
+        liens = liens_voir(f.nom, f.categorie, ville)
+        liens_personnes = {p.nom_affiche: liens_voir(f.nom, f.categorie, ville, personne=p.nom_affiche)
+                           for p in f.personnes}
     return afficher(request, "cabinet.html", "prospects", f=f, suivi=suivi,
                     metier=prospects.METIER_AFFICHE.get(f.categorie, f.categorie),
                     type_affiche="Client direct" if f.type_cible == M.CLIENT_DIRECT else "Prescripteur",
                     refus=ligne["opposition_prospection"] == 1, fiche_registre=ligne["source_url"],
-                    couleur=prospects.couleur)
+                    couleur=prospects.couleur, liens=liens, liens_personnes=liens_personnes, decideur=decideur)
 
 
 @app.put("/api/cabinets/{siren}/suivi")
@@ -274,6 +281,17 @@ def changer_suivi(siren: str, donnees: dict = Body(...)):
         except ValueError as e:
             return erreur(str(e))
         return prospects.lire_suivi(connexion, siren)
+
+
+@app.put("/api/cabinets/{siren}/saisie")
+def saisir(siren: str, donnees: dict = Body(...)):
+    with base() as connexion:
+        try:
+            return prospects.saisir(connexion, siren, str(donnees.get("champ") or ""), str(donnees.get("valeur") or ""))
+        except KeyError:
+            return erreur("Cabinet introuvable.", 404)
+        except ValueError as e:
+            return erreur(str(e))
 
 
 @app.post("/api/cabinets/{siren}/notes")

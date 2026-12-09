@@ -631,3 +631,16 @@ textarea.champ { resize: vertical; min-height: 70px; }
 .fiche-personne .etiquette-champ { margin-top: 8px; }
 
 .phrase-contexte { margin: 0 0 14px; line-height: 1.55; }
+
+/* Boutons « Voir sur… » et saisie à la main (lot B) */
+.liens-voir { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.liens-voir .bouton { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+.liens-personne { margin: 4px 0 0; font-size: 12.5px; }
+.liens-ligne { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 3px; }
+.liens-ligne a { color: var(--secondaire); font-size: 12px; }
+.liens-ligne a:hover { color: var(--accent); }
+.saisie-main { margin-top: 12px; border-top: 1px solid var(--bordure); padding-top: 10px; }
+.saisie-main summary { cursor: pointer; color: var(--secondaire); font-size: 13.5px; }
+.champs-saisie { display: grid; gap: 6px; margin-top: 8px; }
+.champs-saisie .bouton { justify-self: start; margin-top: 6px; }
+.liens-ligne a { margin-right: 12px; display: inline-block; }

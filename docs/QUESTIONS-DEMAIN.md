@@ -143,3 +143,10 @@ confirmer · 17 licences OFL ajoutées (docs/licences/) · 18 OK · 19 Python 3.
     (tous les prénoms) est identique.
 11. **Deux décideurs par cabinet** cherchés au plus (150 cabinets ≈ 300 requêtes, environ
     1 minute au rythme permis).
+12. **« Voir sur Doctolib »** ouvre une recherche Google limitée à doctolib.fr (l'adresse
+    de recherche de Doctolib change souvent et dépend de la spécialité). Autre option :
+    un lien direct vers doctolib.fr/recherche (à vérifier par toi dans ton navigateur).
+13. **« Voir sur LinkedIn »** ouvre la recherche LinkedIn : elle ne marche que si tu es
+    connecté à LinkedIn dans ton navigateur.
+14. **Saisie à la main** : une seule valeur par champ (un téléphone, un e-mail, un site).
+    Autre option : pouvoir en ajouter plusieurs.

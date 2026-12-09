@@ -6,16 +6,22 @@ données ; seul son SIREN est gardé (table exclusions) pour qu'une relance ne
 le remette pas dans la liste.
 """
 
+import re
 import sqlite3
 from datetime import date, datetime, timedelta
 
 from app.cgp import LIBELLES_CIBLES
 from app.contexte import NON_PUBLIE, anciennete, effectif
+from app.liens import liens_voir
+from app.personnes import personnes_du_cabinet
 from app.emails import reoon
 from app.emails.verification import fiabilite
 from app.lecture.coordonnees import DEVINEE, GENERALE, PUBLIEE
 from app.registre import metiers as M
 from app.selection import cle_de_tri
+
+SOURCE_SAISIE = "saisi par vous"
+CHAMPS_SAISIS = ("telephone", "email", "site")
 
 STATUTS = ["À contacter", "Contacté", "RDV pris", "Pas intéressé"]
 STATUT_PAR_DEFAUT = STATUTS[0]
@@ -71,21 +77,17 @@ def liste(connexion: sqlite3.Connection, aujourdhui: date | None = None) -> list
     resultat = []
     for l in lignes:
         siren = l["siren"]
-        decideur = connexion.execute(
-            "SELECT prenom, nom, titre FROM personnes WHERE siren = ? AND decideur = 1 ORDER BY rang DESC, id LIMIT 1",
-            (siren,)).fetchone()
-        if decideur:
-            nom_decideur, titre = f"{decideur['prenom']} {decideur['nom']}", decideur["titre"] or ""
+        personnes = personnes_du_cabinet(connexion, siren)
+        principal = next((p for p in personnes if p.decideur), personnes[0] if personnes else None)
+        if principal:
+            nom_decideur = principal.nom_affiche
+            source = principal.roles[0].source if principal.roles else ""
+            court = "" if source in ("", "site du cabinet") else (
+                source if source in ("Annuaire Santé", "Annuaire des avocats (CNB)") else "registre")
+            titre = principal.role_principal + (f" ({court})" if court else "")
         else:
-            dirigeant = connexion.execute(
-                "SELECT prenoms, nom, qualite FROM dirigeants WHERE siren = ? AND type = 'personne' AND protege = 0 "
-                "ORDER BY id LIMIT 1", (siren,)).fetchone()
-            if dirigeant:
-                prenom = (dirigeant["prenoms"] or "").split(" ")[0].split(",")[0].title()
-                nom_decideur = f"{prenom} {(dirigeant['nom'] or '').title()}".strip()
-                titre = f"{dirigeant['qualite'] or 'dirigeant'} (registre)"
-            else:
-                nom_decideur, titre = "non publié", ""
+            nom_decideur, titre = "non publié", ""
+        saisies = lire_saisies(connexion, siren)
         telephone = connexion.execute(
             "SELECT numero FROM telephones WHERE siren = ? ORDER BY source = 'site' DESC, type = 'fixe' DESC LIMIT 1",
             (siren,)).fetchone()
@@ -108,16 +110,17 @@ def liste(connexion: sqlite3.Connection, aujourdhui: date | None = None) -> list
             "signaux": signaux,
             "decideur": nom_decideur,
             "decideur_titre": titre,
-            "telephone": telephone[0] if telephone else "",
-            "email": email["adresse"] if email else "",
-            "email_fiabilite": libelle_fiab,
-            "email_couleur": couleur(libelle_fiab) if email else "",
+            "telephone": saisies["telephone"]["valeur"] if "telephone" in saisies else (telephone[0] if telephone else ""),
+            "email": saisies["email"]["valeur"] if "email" in saisies else (email["adresse"] if email else ""),
+            "email_fiabilite": SOURCE_SAISIE if "email" in saisies else libelle_fiab,
+            "email_couleur": "ok" if "email" in saisies else (couleur(libelle_fiab) if email else ""),
             "email_verifie": bool(email and email["verification"] == reoon.VERIFIEE),
             "contexte_court": contexte_court(l["date_creation"], l["tranche_effectif"], aujourdhui),
             "suivi": l["statut"] or STATUT_PAR_DEFAUT,
             "date_rdv": l["date_rdv"] or "",
             "refus_prospection": l["opposition_prospection"] == 1,
-            "site": l["url_site"] if l["statut_site"] == "trouvé" else "",
+            "site": saisies["site"]["valeur"] if "site" in saisies else (l["url_site"] if l["statut_site"] == "trouvé" else ""),
+            "liens": liens_voir(l["nom"], l["categorie"], l["commune"]),
             "etat_site": l["statut_lecture"] or (l["statut_site"] or "à chercher"),
             "_tri": cle_de_tri(distance if distance is not None else 9999, l["date_creation"], siren),
         })
@@ -138,6 +141,47 @@ def lire_suivi(connexion: sqlite3.Connection, siren: str) -> dict:
 def _existe(connexion, siren) -> None:
     if not connexion.execute("SELECT 1 FROM cabinets WHERE siren = ?", (siren,)).fetchone():
         raise KeyError(siren)
+
+
+def lire_saisies(connexion: sqlite3.Connection, siren: str) -> dict:
+    return {r["champ"]: {"valeur": r["valeur"], "saisi_le": r["saisi_le"]}
+            for r in connexion.execute("SELECT * FROM saisies WHERE siren = ?", (siren,))}
+
+
+def _valider_saisie(champ: str, valeur: str) -> str:
+    from app.lecture.coordonnees import normaliser_numero
+    if champ == "telephone":
+        numero = normaliser_numero(valeur)
+        if not numero:
+            raise ValueError("Numéro de téléphone français attendu (ex. 03 20 00 00 00).")
+        return numero
+    if champ == "email":
+        adresse = valeur.strip().lower()
+        if not re.fullmatch(r"[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}", adresse) or len(adresse) > 200:
+            raise ValueError("Adresse e-mail attendue (ex. contact@cabinet.fr).")
+        return adresse
+    adresse = valeur.strip()
+    if not re.match(r"https?://", adresse, re.I):
+        adresse = "https://" + adresse
+    if not re.fullmatch(r"https?://[A-Za-z0-9.-]+\.[A-Za-z]{2,}(/[^\s]*)?", adresse) or len(adresse) > 300:
+        raise ValueError("Adresse de site attendue (ex. cabinet-dupont.fr).")
+    return adresse
+
+
+def saisir(connexion: sqlite3.Connection, siren: str, champ: str, valeur: str | None) -> dict:
+    """Téléphone, e-mail ou site corrigé à la main (vide = effacer la saisie)."""
+    if champ not in CHAMPS_SAISIS:
+        raise ValueError("Champ inconnu.")
+    if not connexion.execute("SELECT 1 FROM cabinets WHERE siren = ?", (siren,)).fetchone():
+        raise KeyError(siren)
+    valeur = (valeur or "").strip()
+    if not valeur:
+        connexion.execute("DELETE FROM saisies WHERE siren = ? AND champ = ?", (siren, champ))
+    else:
+        connexion.execute("INSERT OR REPLACE INTO saisies VALUES (?, ?, ?, ?)",
+                          (siren, champ, _valider_saisie(champ, valeur), datetime.now().isoformat(timespec="seconds")))
+    connexion.commit()
+    return lire_saisies(connexion, siren)
 
 
 def changer_suivi(connexion: sqlite3.Connection, siren: str, statut: str, date_rdv: str | None = None) -> None:

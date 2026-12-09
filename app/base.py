@@ -215,6 +215,15 @@ CREATE TABLE IF NOT EXISTS autres_societes_cherchees (
     PRIMARY KEY (siren_cabinet, cle_personne)
 );
 
+-- Corrections saisies par le CGP sur la fiche (lot B) : jamais écrasées par une relance.
+CREATE TABLE IF NOT EXISTS saisies (
+    siren     TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    champ     TEXT NOT NULL,          -- telephone, email, site
+    valeur    TEXT NOT NULL,
+    saisi_le  TEXT NOT NULL,
+    PRIMARY KEY (siren, champ)
+);
+
 CREATE TABLE IF NOT EXISTS telephones (
     siren      TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
     numero     TEXT NOT NULL,           -- « 03 20 00 00 00 »

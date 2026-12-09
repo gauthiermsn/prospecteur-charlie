@@ -235,4 +235,11 @@ Partie 3 (contexte en phrases) faite :
 - app/contexte.py : phrase_contexte() (phrases types, sans IA) → Fiche.phrase : « Cabinet d'avocats créé en 1981 (45 ans), 1 ou 2 salariés, à 1 km. Dirigé par …, qui dirige aussi 2 SCI et une holding. Chiffre d'affaires 2023 : 310 k€ (années précédentes non publiées). Spécialités lues sur le site : … » ; « non publié(e) » pour tout ce qui manque.
 - Affichée en tête du panneau Contexte de la fiche ; export Excel : colonne « Contexte en phrases », lignes « Professionnel » et « Autre société » dans l'onglet Contacts.
 - tests/test_phrase_contexte.py.
-Prochaine étape : partie 4 du lot B.
+Partie 4 (boutons « Voir sur… », saisie à la main) faite :
+- app/liens.py : liens_voir() → Google, LinkedIn (recherche), et Doctolib (recherche Google site:doctolib.fr) pour médecins et dentistes ; nom + métier + ville (ou la personne). Liens ouverts par le CGP (target _blank, noopener) ; l'application ne lit jamais ces pages.
+- Fiche : boutons sous le titre, liens LinkedIn / Doctolib par personne ; tableau : petits liens par ligne.
+- Table saisies (téléphone, e-mail, site ; une valeur par champ) : PUT /api/cabinets/{siren}/saisie, validée (numéro français, e-mail, adresse de site), vide = effacer ; source « saisi par vous » + date ; passe en premier sur la fiche, dans le tableau et l'export ; jamais touchée par une relance.
+- Tableau : décideur = première personne décideur de personnes_du_cabinet() (« Prénom NOM », rôle + origine courte).
+- Corrigé : boutons « Télécharger » de Réglages désactivés par erreur (:disabled avec undefined).
+- tests/test_voir_et_saisie.py.
+Lot B terminé ; bilan dans docs/RAPPORT-NUIT.md (section « Lot B »). Prochaine étape : la prochaine consigne de Gauthier.
