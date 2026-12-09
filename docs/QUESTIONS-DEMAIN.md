@@ -133,3 +133,13 @@ confirmer · 17 licences OFL ajoutées (docs/licences/) · 18 OK · 19 Python 3.
 8. **Rattachement par le nom** : seulement si une seule structure (ou une seule
    personne) correspond dans le même code postal. Des homonymes empêchent le lien
    (on préfère ne rien mettre).
+9. **Autres sociétés : la recherche par dirigeant n'a jamais été essayée en vrai** (pas
+   de test réel autorisé). Les paramètres (nom_personne, prenoms_personne,
+   type_personne, departement) viennent de la documentation de l'API ; si l'API les
+   refuse, un message apparaît et la recherche continue. À vérifier au prochain test réel.
+10. **Même département obligatoire** pour une autre société : un dirigeant dont la SCI
+    est dans un autre département ne la verra pas affichée (prudence contre les
+    homonymes). Autre option : accepter tous les départements si le prénom complet
+    (tous les prénoms) est identique.
+11. **Deux décideurs par cabinet** cherchés au plus (150 cabinets ≈ 300 requêtes, environ
+    1 minute au rythme permis).

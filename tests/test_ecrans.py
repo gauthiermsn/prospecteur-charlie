@@ -44,6 +44,8 @@ class FauxAPI(FauxRegistre):
     def __call__(self, requete):
         if "overpass" in requete.url.host:
             return httpx.Response(200, json=charger("overpass_zone.json"))
+        if requete.url.path == "/search":                 # recherche par dirigeant
+            return httpx.Response(200, json=charger("dirigeant_autres_societes.json"))
         if requete.url.host == "emailverifier.reoon.com":
             return httpx.Response(200, json={"status": "safe"})
         if requete.url.path == "/near_point" and requete.url.params.get("per_page") == "1":

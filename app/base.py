@@ -191,6 +191,30 @@ CREATE TABLE IF NOT EXISTS professionnels (
     lu_le       TEXT NOT NULL
 );
 
+-- Autres sociétés dirigées par un dirigeant du cabinet (lot B) : correspondance sûre
+-- seulement (même nom, même premier prénom, même département). Jamais de date de naissance.
+CREATE TABLE IF NOT EXISTS autres_societes (
+    siren_cabinet   TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    cle_personne    TEXT NOT NULL,       -- « nom|premier prénom » normalisés
+    siren           TEXT NOT NULL,
+    nom             TEXT,
+    nature_juridique TEXT,
+    activite        TEXT,                -- code NAF
+    libelle         TEXT,                -- SCI, holding, activité…
+    date_creation   TEXT,
+    qualite         TEXT,
+    departement     TEXT,
+    source          TEXT NOT NULL,
+    lu_le           TEXT NOT NULL,
+    PRIMARY KEY (siren_cabinet, cle_personne, siren)
+);
+CREATE TABLE IF NOT EXISTS autres_societes_cherchees (
+    siren_cabinet TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    cle_personne  TEXT NOT NULL,
+    cherche_le    TEXT NOT NULL,
+    PRIMARY KEY (siren_cabinet, cle_personne)
+);
+
 CREATE TABLE IF NOT EXISTS telephones (
     siren      TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
     numero     TEXT NOT NULL,           -- « 03 20 00 00 00 »

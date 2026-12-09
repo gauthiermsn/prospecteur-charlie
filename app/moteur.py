@@ -37,6 +37,7 @@ from app.journal import OSM_INDISPONIBLE, noter, pour_le_cgp
 from app.officiel.fichiers import (SOURCES, SOURCES_PAR_CATEGORIE, SourceIndisponible, chemin_officiel,
                                    etat_des_sources, importer, sources_presentes)
 from app.officiel.rattachement import BilanRattachement, rattacher
+from app.registre.autres_societes import chercher_autres_societes
 from app.sites.recherche_sites import chercher_sites, reessayer_osm
 from app.sites.verification import Politesse
 
@@ -64,6 +65,7 @@ class Dependances:
     cle_reoon: object = "coffre"
     linkedin_auto: bool = False       # recherche automatique des liens LinkedIn (désactivée, décision du 9/12/2026)
     officiel_auto: bool = True        # télécharger au premier besoin les fichiers officiels (lot B)
+    autres_societes: bool = True      # autres sociétés des dirigeants (registre, lot B)
     transport_officiel: httpx.AsyncBaseTransport | None = None
 
     def serper(self):
@@ -307,6 +309,11 @@ async def _derouler(travail: Travail, connexion: sqlite3.Connection, dep: Depend
     etape = travail.etape("fiches")
     etape.etat = EN_COURS
     officiels = await _sources_officielles(travail, connexion, dep, etape)
+    if dep.autres_societes:
+        etape.message = "autres sociétés des dirigeants"
+        autres = await chercher_autres_societes(connexion, travail.recherche_id, transport=dep.transport_api,
+                                                rythme=dep.rythme_api)
+        travail.avertissements += autres.avertissements
     cle_serper = dep.serper() if dep.linkedin_auto else None
     liens = 0
     if cle_serper:

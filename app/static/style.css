@@ -619,3 +619,13 @@ textarea.champ { resize: vertical; min-height: 70px; }
 .liste-sources li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .liste-sources li > div { min-width: 0; flex: 1 1 220px; }
 .liste-sources .aide { margin-top: 2px; }
+
+/* « Qui est qui » (lot B) */
+.fiche-personne { padding: 10px 0; border-top: 1px solid var(--bordure); }
+.fiche-personne:first-of-type { border-top: 0; padding-top: 0; }
+.fiche-personne-tete { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pastille-decideur { font-size: 11.5px; color: var(--accent); border: 1px solid var(--bordure); border-radius: 999px; padding: 1px 8px; }
+.infos-personne { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13.5px; }
+.infos-personne li { margin: 3px 0; overflow-wrap: anywhere; }
+.infos-personne li.detail { color: var(--secondaire); }
+.fiche-personne .etiquette-champ { margin-top: 8px; }

@@ -113,6 +113,7 @@ class Fiche:
     emails: list[Element] = field(default_factory=list)
     linkedin: list[Element] = field(default_factory=list)
     signaux: list[Element] = field(default_factory=list)
+    personnes: list = field(default_factory=list)              # « qui est qui » (app/personnes.py)
     source: str = ""
     lu_le: str = ""
 
@@ -258,6 +259,8 @@ def fiche(connexion: sqlite3.Connection, siren: str, recherche_id: int | None = 
                 # un signal d'absence (« aucun conseiller cité ») vaut pour toutes les pages lues du site
                 s["source_url"] or (info_site.url if s["source"] == "site" else None))
         for s in q("SELECT * FROM signaux WHERE siren = ? ORDER BY signal")]
+    from app.personnes import personnes_du_cabinet
+    resultat.personnes = personnes_du_cabinet(connexion, siren)
     return resultat
 
 

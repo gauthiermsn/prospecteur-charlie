@@ -52,25 +52,36 @@
 
       <section class="panneau">
         <h2 class="panneau-titre">Les personnes</h2>
-        {% for p in f.decideurs %}
-        <div class="personne">
-          <div><strong>{{ p.valeur }}</strong><small>{{ p.detail }}</small></div>
-          <div><small class="source-info">{{ source(p) }}</small></div>
+        {% for p in f.personnes %}
+        <div class="fiche-personne">
+          <div class="fiche-personne-tete">
+            <strong>{{ p.nom_affiche }}</strong>
+            {% if p.decideur %}<span class="pastille-decideur">décideur</span>{% endif %}
+          </div>
+          <ul class="infos-personne">
+            {% for r in p.roles %}
+            <li>{{ r.valeur }} <small class="source-info">{{ source(r) }}</small></li>
+            {% endfor %}
+            {% for d in p.details %}
+            <li class="detail">{{ d.valeur }} <small class="source-info">{{ source(d) }}</small></li>
+            {% endfor %}
+          </ul>
+          {% if p.autres_societes %}
+          <p class="etiquette-champ">Dirige aussi</p>
+          <ul class="infos-personne">
+            {% for s in p.autres_societes %}
+            <li>{{ s.nom }} · {{ s.libelle }}{% if s.date_creation %} · créée en {{ s.date_creation[:4] }}{% endif %}{% if s.qualite %} · {{ s.qualite | lower }}{% endif %}
+              <small class="source-info"><a href="https://annuaire-entreprises.data.gouv.fr/entreprise/{{ s.siren }}" target="_blank" rel="noopener noreferrer">registre</a> · {{ s.lu_le[:10] }}</small></li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          {% if p.linkedin %}
+          <p class="lien-profil"><a href="{{ p.linkedin.url }}" target="_blank" rel="noopener noreferrer">Profil LinkedIn</a>
+            <small class="source-info">trouvé par {{ p.linkedin.source }} · {{ p.linkedin.date[:10] }}</small></p>
+          {% endif %}
         </div>
-        {% endfor %}
-        {% if f.dirigeants %}
-        <p class="etiquette-champ">Dirigeants au registre officiel</p>
-        {% for d in f.dirigeants %}
-        <div class="personne">
-          <div><strong>{{ d.valeur }}</strong><small>{{ d.detail }}</small></div>
-          <div><small class="source-info">{{ source(d) }}</small></div>
-        </div>
-        {% endfor %}
-        {% endif %}
-        {% if not f.decideurs and not f.dirigeants %}<p class="non-publie">Aucune personne publiée.</p>{% endif %}
-        {% for l in f.linkedin %}
-        <p class="lien-profil">LinkedIn de {{ l.detail }} : <a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">ouvrir le profil</a>
-          <small class="source-info">trouvé par {{ l.source }} · {{ l.date[:10] }}</small></p>
+        {% else %}
+        <p class="non-publie">Aucune personne publiée.</p>
         {% endfor %}
       </section>
 

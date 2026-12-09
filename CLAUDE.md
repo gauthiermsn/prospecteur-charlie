@@ -226,4 +226,9 @@ Partie 1 (sources officielles ouvertes) faite :
 - app/officiel/rattachement.py : lien sûr seulement (SIREN/SIRET ; FINESS pour les pharmaciens ; sinon même code postal + même nom de structure ou, pour un EI, même nom + prénom, et une seule correspondance). Téléphones FIXES seulement (source « Annuaire Santé » ou « FINESS », page data.gouv.fr, date du fichier) ; table professionnels (profession, spécialité/savoir-faire, rôle, mode ou barreau).
 - Moteur : à l'étape « Préparer les fiches », téléchargement au premier besoin (Dependances.officiel_auto, transport_officiel) puis rattachement. Réglages : panneau « Annuaires officiels » (télécharger / mettre à jour, progression ; app/officiel/gestion.py ; /api/officiel).
 - tests/test_officiel.py + tests/donnees_officielles/ (en-tête réel, lignes fictives).
-Prochaine étape : parties 2 à 4 du lot B.
+Partie 2 (« qui est qui ») faite :
+- app/personnes.py : personnes_du_cabinet() fusionne registre (dirigeants non protégés), site (décideurs) et annuaires officiels (professionnels) par nom + premier prénom normalisés ; rôles clairs (« pharmacien titulaire », « médecin titulaire du cabinet (Médecine Générale) », « avocat » + spécialités + serment), source + date sur chaque ligne ; décideurs d'abord.
+- app/registre/autres_societes.py : API Recherche d'entreprises /search (nom_personne, prenoms_personne = premier prénom, type_personne=dirigeant, departement) pour 2 dirigeants par cabinet ; gardé seulement si même nom + même premier prénom d'une personne physique ET siège dans le même département, société active, pas le cabinet lui-même. Tables autres_societes (libellé SCI / holding / activité) et autres_societes_cherchees (pas de relance). Aucune date de naissance lue ni gardée. Appelé à l'étape « Préparer les fiches » (Dependances.autres_societes).
+- Fiche : bloc « Les personnes » (rôles et détails avec source, « Dirige aussi », profil LinkedIn s'il existe).
+- tests/test_personnes.py, tests/donnees_api/dirigeant_autres_societes.json.
+Prochaine étape : parties 3 et 4 du lot B.

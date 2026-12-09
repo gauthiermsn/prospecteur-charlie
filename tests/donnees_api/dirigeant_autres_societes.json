@@ -1,0 +1,164 @@
+{
+ "results": [
+  {
+   "siren": "900000001",
+   "nom_complet": "SCP ALPHA ET BETA",
+   "nom_raison_sociale": "SCP ALPHA ET BETA",
+   "nature_juridique": "6565",
+   "activite_principale": "69.10Z",
+   "date_creation": "2010-03-01",
+   "etat_administratif": "A",
+   "siege": {
+    "code_postal": "99000",
+    "departement": "99"
+   },
+   "dirigeants": [
+    {
+     "nom": "EXEMPLE",
+     "prenoms": "Claire Marie",
+     "qualite": "Notaire associé",
+     "type_dirigeant": "personne physique",
+     "annee_de_naissance": "1970",
+     "date_de_naissance": "1970-01"
+    }
+   ]
+  },
+  {
+   "siren": "900000201",
+   "nom_complet": "SCI EXEMPLE PATRIMOINE",
+   "nom_raison_sociale": "SCI EXEMPLE PATRIMOINE",
+   "nature_juridique": "6540",
+   "activite_principale": "68.20B",
+   "date_creation": "2008-06-12",
+   "etat_administratif": "A",
+   "siege": {
+    "code_postal": "99000",
+    "departement": "99"
+   },
+   "dirigeants": [
+    {
+     "nom": "EXEMPLE",
+     "prenoms": "Claire Marie",
+     "qualite": "Gérant",
+     "type_dirigeant": "personne physique",
+     "annee_de_naissance": "1970",
+     "date_de_naissance": "1970-01"
+    }
+   ]
+  },
+  {
+   "siren": "900000202",
+   "nom_complet": "EXEMPLE HOLDING",
+   "nom_raison_sociale": "EXEMPLE HOLDING",
+   "nature_juridique": "5710",
+   "activite_principale": "64.20Z",
+   "date_creation": "2015-01-05",
+   "etat_administratif": "A",
+   "siege": {
+    "code_postal": "99000",
+    "departement": "99"
+   },
+   "dirigeants": [
+    {
+     "nom": "EXEMPLE",
+     "prenoms": "Claire Marie",
+     "qualite": "Président",
+     "type_dirigeant": "personne physique",
+     "annee_de_naissance": "1970",
+     "date_de_naissance": "1970-01"
+    }
+   ]
+  },
+  {
+   "siren": "900000203",
+   "nom_complet": "SCI HOMONYME",
+   "nom_raison_sociale": "SCI HOMONYME",
+   "nature_juridique": "6540",
+   "activite_principale": "68.20B",
+   "date_creation": "2010-03-01",
+   "etat_administratif": "A",
+   "siege": {
+    "code_postal": "75001",
+    "departement": "75"
+   },
+   "dirigeants": [
+    {
+     "nom": "EXEMPLE",
+     "prenoms": "Claire Marie",
+     "qualite": "Gérant",
+     "type_dirigeant": "personne physique",
+     "annee_de_naissance": "1970",
+     "date_de_naissance": "1970-01"
+    }
+   ]
+  },
+  {
+   "siren": "900000204",
+   "nom_complet": "SCI CLAUDE",
+   "nom_raison_sociale": "SCI CLAUDE",
+   "nature_juridique": "6540",
+   "activite_principale": "68.20B",
+   "date_creation": "2010-03-01",
+   "etat_administratif": "A",
+   "siege": {
+    "code_postal": "99000",
+    "departement": "99"
+   },
+   "dirigeants": [
+    {
+     "nom": "EXEMPLE",
+     "prenoms": "Claude",
+     "qualite": "Gérant",
+     "type_dirigeant": "personne physique"
+    }
+   ]
+  },
+  {
+   "siren": "900000205",
+   "nom_complet": "SCI FERMEE",
+   "nom_raison_sociale": "SCI FERMEE",
+   "nature_juridique": "6540",
+   "activite_principale": "68.20B",
+   "date_creation": "2010-03-01",
+   "etat_administratif": "C",
+   "siege": {
+    "code_postal": "99000",
+    "departement": "99"
+   },
+   "dirigeants": [
+    {
+     "nom": "EXEMPLE",
+     "prenoms": "Claire Marie",
+     "qualite": "Gérant",
+     "type_dirigeant": "personne physique",
+     "annee_de_naissance": "1970",
+     "date_de_naissance": "1970-01"
+    }
+   ]
+  },
+  {
+   "siren": "900000206",
+   "nom_complet": "SCI PERSONNE MORALE",
+   "nom_raison_sociale": "SCI PERSONNE MORALE",
+   "nature_juridique": "6540",
+   "activite_principale": "68.20B",
+   "date_creation": "2010-03-01",
+   "etat_administratif": "A",
+   "siege": {
+    "code_postal": "99000",
+    "departement": "99"
+   },
+   "dirigeants": [
+    {
+     "denomination": "EXEMPLE CLAIRE",
+     "siren": "900000999",
+     "type_dirigeant": "personne morale"
+    }
+   ]
+  }
+ ],
+ "total_results": 7,
+ "page": 1,
+ "per_page": 25,
+ "total_pages": 1
+}
