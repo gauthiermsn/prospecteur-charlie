@@ -297,23 +297,48 @@ def normaliser_numero(brut: str) -> str | None:
     return _format_tel(chiffres)
 
 
+# Mentions légales : le numéro de l'agence web ou de l'hébergeur n'est pas celui du cabinet
+# (test de Nantes, 11/12/2026 : agence de Reims, hébergeur de Cannes).
+_PRESTATAIRE = re.compile(
+    r"\b(?:hebergeu?r|hebergement du site|heberge par|"
+    r"conception\s*(?:&|et)?\s*(?:developpement|realisation|graphique)|conception (?:du site|web)|"
+    r"realisation (?:du site|web|graphique)|realise par|developpement (?:du site|web)|developpe par|"
+    r"webmaster|agence web|creation du site|site cree par|site realise|design(?:e)? par|"
+    r"maintenance du site|prestataire (?:web|technique))\b")
+_EDITEUR = re.compile(
+    r"\b(?:editeur du site|edite par|proprietaire du site|directeur de (?:la )?publication|"
+    r"responsable de (?:la )?publication|nous contacter|contactez|coordonnees|horaires|accueil|"
+    r"standard|secretariat|telephone du cabinet)\b")
+
+
+def chez_un_prestataire(avant: str) -> bool:
+    """Vrai si le dernier repère avant le numéro (400 caractères) parle du prestataire web."""
+    t = sans_accents(avant[-400:]).lower()
+    dernier = lambda motif: max((m.start() for m in motif.finditer(t)), default=-1)
+    p = dernier(_PRESTATAIRE)
+    return p >= 0 and p > dernier(_EDITEUR)
+
+
 def telephones_de_la_page(html: str) -> list[str]:
     """Numéros français (liens tel: compris), au format « 03 20 00 00 00 ». Les fax sont ignorés."""
     trouves: list[str] = []
 
     def ajouter(brut: str, avant: str = ""):
-        if _FAX.search(avant[-25:]):
+        if _FAX.search(avant[-25:]) or chez_un_prestataire(avant):
             return
         numero = normaliser_numero(brut)
         if numero and numero not in trouves:
             trouves.append(numero)
 
     html = html or ""
+    def en_texte(morceau: str) -> str:
+        return html_lib.unescape(re.sub(r"(?s)<[^>]+>", " ", morceau)).replace("\xa0", " ")
+
     for m in re.finditer(r'(?i)href\s*=\s*["\']\s*tel:([^"\'>]+)["\']', html):
-        ajouter(unquote(m.group(1)), html[max(0, m.start() - 200):m.start()])
-    texte = html_lib.unescape(re.sub(r"(?s)<[^>]+>", " ", retirer_code(html))).replace("\xa0", " ")
+        ajouter(unquote(m.group(1)), en_texte(html[max(0, m.start() - 2000):m.start()]))
+    texte = en_texte(retirer_code(html))
     for m in _TEL.finditer(texte):
-        ajouter(m.group(0), texte[max(0, m.start() - 25):m.start()])
+        ajouter(m.group(0), texte[max(0, m.start() - 400):m.start()])
     return trouves
 
 

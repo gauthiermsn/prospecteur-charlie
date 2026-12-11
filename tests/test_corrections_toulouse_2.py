@@ -446,3 +446,16 @@ def test_eleve_avocate_pas_decideur():
     for titre in ("Élève Avocate", "Élève avocat", "Avocate stagiaire", "Étudiante en droit", "Médecin remplaçant"):
         assert rang(titre) == 10, titre
     assert rang("Avocat associé et Présidente") == 100
+
+
+def test_numero_du_prestataire_web_ignore():
+    """Test de Nantes (11/12/2026) : numéros de l'agence web et de l'hébergeur dans les mentions légales."""
+    page = ("<h2>Éditeur du site</h2><p>Pharmacie Exemple, 3 rue de l'Exemple 44000 Nantes. "
+            "Téléphone : 02 40 00 00 01</p>"
+            "<h2>Conception &amp; développement</h2><p>Agence Exemple, 11 rue de l'Écu 44000 Nantes, "
+            "téléphone : 02 40 00 00 02</p>"
+            "<h2>Hébergeur</h2><p>Hébergeur Exemple, <a href='tel:+33240000003'>02 40 00 00 03</a></p>")
+    assert C.telephones_de_la_page(page) == ["02 40 00 00 01"]
+    # Un numéro du cabinet placé après « Nous contacter » reste gardé
+    assert C.telephones_de_la_page("<p>Site réalisé par Exemple.</p><h3>Nous contacter</h3><p>02 40 00 00 04</p>") \
+        == ["02 40 00 00 04"]
