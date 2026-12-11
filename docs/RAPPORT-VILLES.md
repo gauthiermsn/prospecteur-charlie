@@ -152,3 +152,28 @@ ligne (2 noms très courants revérifiés avec le code postal). **Aucune informa
 même : un bureau d'études national affichait les numéros de toutes ses agences (jusqu'à La Réunion) sur la
 fiche de son agence d'Angers → sur un site à plusieurs agences, seuls les numéros écrits après le code
 postal du cabinet sont gardés (vérifié sur la vraie page : 1 numéro gardé, 8 écartés).
+
+### Vannes 20 km
+
+2 002 cabinets au registre ; 28,2 min (OpenStreetMap surchargé : deux essais, puis abandon ; c'est ce qui
+allonge le test). Requêtes : registre 353, API tabulaire 35, sites 575 (469 sites essayés).
+
+| Métier | Cabinets | Téléphone | E-mail | Site sûr | Décideur | Annuaire officiel |
+|---|---:|---:|---:|---:|---:|---:|
+| notaire | 16 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 16 (100 %) | - |
+| avocat | 18 | 2 (11 %) | 1 (6 %) | 2 (11 %) | 17 (94 %) | 11 (61 %) |
+| expert-comptable | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 14 (82 %) | - |
+| agent immobilier | 17 | 1 (6 %) | 1 (6 %) | 1 (6 %) | 11 (65 %) | - |
+| courtier | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 16 (94 %) | - |
+| médecin | 17 | 10 (59 %) | 0 (0 %) | 0 (0 %) | 16 (94 %) | 10 (59 %) |
+| dentiste | 16 | 2 (12 %) | 0 (0 %) | 1 (6 %) | 16 (100 %) | 16 (100 %) |
+| pharmacie | 16 | 10 (62 %) | 0 (0 %) | 0 (0 %) | 16 (100 %) | 12 (75 %) |
+| ingénierie | 16 | 1 (6 %) | 0 (0 %) | 1 (6 %) | 15 (94 %) | - |
+| **Total** | 150 | 26 (17 %) | 2 (1 %) | 5 (3 %) | 137 (91 %) | 49 |
+
+Contrôle : 16 téléphones de l'Annuaire Santé retrouvés sur la bonne ligne ; 4 sites sur 5 justes.
+**Faux trouvé et corrigé** : une agence immobilière reliée au site d'une AUTRE société au nom proche (le
+mot commun était un nom de commune, et le code postal sur la page était celui de la CCI) → une preuve par
+le nom est désormais contre-vérifiée sur les mentions légales : le SIREN ou SIRET d'une autre société y
+annule tout (les numéros de l'hébergeur et de l'agence web ne comptent pas). Rejoué sur les 5 vrais sites :
+4 gardés, celui-là écarté.

@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 from app.lecture.personnes import liens_du_menu
 from app.sites.filtres import normaliser_domaine, raison_refus
-from app.sites.preuve import Identite, chercher_preuve, page_de_parking
+from app.sites.preuve import Identite, autre_societe, chercher_preuve, page_de_parking
 from app.sites.reseau import AdresseInterdite
 
 NOM_ROBOT = "ProspecteurCharlie"
@@ -123,12 +123,16 @@ async def verifier(client: httpx.AsyncClient, politesse: Politesse, url: str,
     if page_de_parking(texte):
         return Verdict(REFUSE, finale, "page de parking ou de revente de nom de domaine")
 
-    # 3. Preuve forte sur l'accueil, sinon sur les mentions légales et la page contact
+    # 3. Preuve forte sur l'accueil, sinon sur les mentions légales et la page contact.
+    #    Une preuve par le nom est contre-vérifiée sur les mentions légales : le SIREN d'une
+    #    autre société y annule tout (test de Vannes).
     pages = [(finale, texte)]
     raison = chercher_preuve(identite, pages, exigeant=exigeant)
-    if not raison:
-        hote = urlparse(finale).netloc.lower().removeprefix("www.")
-        for lien in liens_du_menu(html, finale, 2, familles=("mentions", "contact")):
+    autre = autre_societe(identite, texte)
+    hote = urlparse(finale).netloc.lower().removeprefix("www.")
+    if not autre and not (raison or "").startswith("SIREN"):
+        familles = ("mentions",) if raison else ("mentions", "contact")
+        for lien in liens_du_menu(html, finale, 2, familles=familles):
             if regles and not regles.can_fetch(NOM_ROBOT, lien):
                 continue
             try:
@@ -137,10 +141,18 @@ async def verifier(client: httpx.AsyncClient, politesse: Politesse, url: str,
                 continue
             if reponse.status_code != 200 or urlparse(str(reponse.url)).netloc.lower().removeprefix("www.") != hote:
                 continue
-            pages.append((str(reponse.url), texte_de_page(html_lien)))
-            raison = chercher_preuve(identite, pages[-1:], exigeant=exigeant)
-            if raison:
+            texte_lien = texte_de_page(html_lien)
+            pages.append((str(reponse.url), texte_lien))
+            autre = autre_societe(identite, texte_lien)
+            if autre:
                 break
+            nouvelle = chercher_preuve(identite, pages[-1:], exigeant=exigeant)
+            if nouvelle and (not raison or nouvelle.startswith("SIREN")):
+                raison = nouvelle
+            if raison and raison.startswith("SIREN"):
+                break
+    if autre:
+        return Verdict(DOUTEUX, finale, f"le site affiche le SIREN d'une autre société ({autre})")
     if raison:
         return Verdict(TROUVE, finale, raison)
     if not identite.forts:

@@ -489,3 +489,22 @@ def test_site_a_plusieurs_agences_seulement_celle_du_cabinet():
     assert C.numeros_d_autres_agences(page, ["49000"]) == {"05 61 00 00 01", "06 92 00 00 03"}
     assert C.numeros_d_autres_agences(page, ["75001"]) == set()          # cabinet absent : rien écarté
     assert C.numeros_d_autres_agences("<p>1 rue X 49000 Angers 02 41 00 00 01</p>", ["49000"]) == set()
+
+
+def test_site_d_une_autre_societe_douteux():
+    """Test de Vannes (11/12/2026) : le nom et le code postal sont sur l'accueil, mais les mentions
+    légales donnent le SIRET d'une autre société → ce n'est pas le site du cabinet."""
+    accueil = html("<h1>Espagnola</h1><p>10 rue Exemple, 31000 Toulouse</p>"
+                   "<a href='/mentions-legales'>Mentions légales</a>")
+    autre = html("Société Espagnola Conseil, SIRET 900 000 399 00015. "
+                 "Hébergeur : Hébergeur Exemple, RCS 900 000 398.")
+    pages = {("espagnola.test", "/"): accueil, ("espagnola.test", "/mentions-legales"): autre}
+    v = _verifier(pages, "https://espagnola.test/")
+    assert v.statut == DOUTEUX and "900000399" in v.raison
+    # Seul le numéro de l'hébergeur : pas un conflit
+    pages[("espagnola.test", "/mentions-legales")] = html("Hébergeur : Hébergeur Exemple, RCS 900 000 398.")
+    assert _verifier(pages, "https://espagnola.test/").statut == TROUVE
+    # Le SIREN du cabinet à côté d'un autre (groupe) : pas un conflit
+    pages[("espagnola.test", "/mentions-legales")] = html("SCP Espagnola RCS 900 000 301 ; filiale RCS 900 000 399")
+    v = _verifier(pages, "https://espagnola.test/")
+    assert v.statut == TROUVE and "SIREN" in v.raison

@@ -104,6 +104,26 @@ def _siren_present(identite: Identite, texte: str) -> bool:
     return bool(re.search(rf"(?<!\d){identite.siren}(?:\d{{5}})?(?!\d)", chiffres))
 
 
+_SIREN_ETIQUETTE = re.compile(r"\b(?:siren|siret|rcs|r\.c\.s\.?|immatricul\w*)\b[^0-9]{0,40}((?:\d ?){9}(?:(?:\d ?){5})?)")
+
+
+def autre_societe(identite: Identite, texte: str) -> str | None:
+    """Le SIREN d'une AUTRE société présenté comme celui du site (test de Vannes, 11/12/2026 :
+    « Sarzeau Immobilier » n'est pas « Agence Sarzeau Immobilier »). Les numéros de l'hébergeur ou
+    de l'agence web ne comptent pas. None si le SIREN du cabinet est aussi sur la page."""
+    from app.lecture.coordonnees import chez_un_prestataire
+    t = _normaliser(texte)
+    if _siren_present(identite, t):
+        return None
+    for m in _SIREN_ETIQUETTE.finditer(t):
+        numero = re.sub(r"\D", "", m.group(1))
+        if len(numero) not in (9, 14) or chez_un_prestataire(t[max(0, m.start() - 400):m.start()]):
+            continue
+        if numero[:9] != identite.siren:
+            return numero[:9]
+    return None
+
+
 def chercher_preuve(identite: Identite, pages: list[tuple[str, str]], *, exigeant: bool = False) -> str | None:
     """pages : [(url, texte de la page)]. La raison de la preuve, ou None s'il n'y en a pas."""
     rues = [m for a in identite.adresses for m in _rues(a)]
@@ -112,6 +132,8 @@ def chercher_preuve(identite: Identite, pages: list[tuple[str, str]], *, exigean
         t = _normaliser(texte)
         if _siren_present(identite, t):
             return f"SIREN du cabinet sur le site ({url})"
+        if autre_societe(identite, texte):
+            return None
         if not identite.forts or not all(f" {m} " in t for m in identite.forts):
             continue
         nom = ", ".join(sorted(identite.forts))
