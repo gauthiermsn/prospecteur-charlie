@@ -233,6 +233,7 @@ def classer_emails(adresses: list[tuple[str, str]], personnes: list[tuple[str, s
     """Adresses publiées (avec leur page) → publiées / générales, puis adresses
     devinées pour les décideurs qui n'en ont pas, si un format est visible."""
     resultat, votes, deja = [], {}, set()
+    vus_avec_proprietaire = set()   # formats vus sur l'adresse d'une personne nommée du site
     for adresse, url in adresses:
         if adresse in deja:
             continue
@@ -247,11 +248,15 @@ def classer_emails(adresses: list[tuple[str, str]], personnes: list[tuple[str, s
             resultat.append(Email(adresse, PUBLIEE, (p, n), url, "publiée sur le site"))
             if domaine not in MESSAGERIES_PUBLIQUES:
                 votes[(f, domaine)] = votes.get((f, domaine), 0) + 2
+                vus_avec_proprietaire.add((f, domaine))
             continue
         resultat.append(Email(adresse, PUBLIEE, None, url, "publiée sur le site"))
         f = format_sans_proprietaire(adresse.split("@")[0])
         if f and domaine not in MESSAGERIES_PUBLIQUES:
             votes[(f, domaine)] = votes.get((f, domaine), 0) + 1
+    # Format seulement s'il est CONFIRMÉ par l'adresse d'une personne nommée : une adresse seule
+    # est ambiguë (test de Lyon : « vmarmey-ravau@ » = initiale + nom composé, pas « prénom-nom »).
+    votes = {cle: n for cle, n in votes.items() if cle in vus_avec_proprietaire}
     if not votes:
         return resultat
     (format_, domaine), _ = max(votes.items(), key=lambda kv: kv[1])

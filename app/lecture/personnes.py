@@ -16,6 +16,7 @@ dans un témoignage non plus, ni un associé parti ou décédé.
 import html as html_lib
 import json
 import re
+from datetime import date
 from dataclasses import dataclass
 from urllib.parse import unquote, urljoin, urlparse
 
@@ -358,6 +359,19 @@ def _parti(personne: Personne, texte_plie: str) -> bool:
         rf"|\b{prenom}\b(?:\s+\S+){{0,2}}?\s+{nom}\b[^.]{{0,40}}?\b{_DEPART}", texte_plie))
 
 
+ANS_HISTORIQUE = 45
+
+
+def _fondateur_historique(titre: str, phrase_pliee: str) -> bool:
+    """« Notre étude doit sa notoriété à son fondateur, Me X, installé en 1959 » : un
+    fondateur d'il y a plus de 45 ans n'est pas un décideur d'aujourd'hui (test de Lyon,
+    11/12/2026). Les associés actuels sont repérés ailleurs (cartes, listes)."""
+    if not re.search(r"(?i)fondat", titre):
+        return False
+    annees = [int(a) for a in re.findall(r"\b(1[89]\d\d|20\d\d)\b", phrase_pliee)]
+    return any(a <= date.today().year - ANS_HISTORIQUE for a in annees)
+
+
 def depuis_les_phrases(html: str, url: str, domaine: str = "", nom_cabinet: str = "") -> list[Personne]:
     trouves, vus = [], set()
     for phrase in phrases(retirer_citations(html)):
@@ -370,6 +384,8 @@ def depuis_les_phrases(html: str, url: str, domaine: str = "", nom_cabinet: str 
                     continue
                 titre = titre_fixe or phrase[m.start("titre"):m.end("titre")]
                 titre = titre[:1].upper() + titre[1:]
+                if _fondateur_historique(titre, plie):
+                    continue
                 suite = (m.groupdict().get("suite") or "").strip()
                 if re.match(r"(?i)^(?:de|du|chez)\s+[A-Z]", suite) and titre_autre_structure(
                         f"{titre} {suite}".replace(" de ", " chez ", 1), domaine, nom_cabinet):

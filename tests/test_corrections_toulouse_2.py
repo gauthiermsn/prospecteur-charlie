@@ -416,3 +416,25 @@ def test_nettoyage_simulation_puis_application(base):
     assert ligne["telephone"] == "05 61 00 00 31"
     douteux = [t for t in fiche(c, "900000331").telephones if t.valeur == "01 77 00 00 31"][0]
     assert "douteux" in douteux.detail
+
+
+# ---------- Contrôle des faux, test de Lyon (11/12/2026) ----------
+
+def test_fondateur_historique_pas_decideur():
+    from app.lecture.personnes import depuis_les_phrases
+    page = ("<p>Nous devons notre notoriété à notre fondateur, Me Raymond ZORVANE, "
+            "qui a su dès son installation en 1959 faire des choix innovants.</p>")
+    assert depuis_les_phrases(page, "https://x.test/") == []
+    recent = "<p>Fondée en 2005 par Me Gérald ZORVANE, l'étude dessert la métropole.</p>"
+    assert [p.nom_complet for p in depuis_les_phrases(recent, "https://x.test/")] == ["Gérald Zorvane"]
+
+
+def test_pas_d_adresse_devinee_sans_proprietaire_connu():
+    """« vmarmey-ravau@ » (initiale + nom composé) ne doit pas faire croire au format « prénom-nom »."""
+    personnes = [("Raymond", "Zorvane"), ("Valérie", "Quillebec Exemple")]
+    emails = C.classer_emails([("vquillebec-exemple@etude.test", "u")], personnes, [("Raymond", "Zorvane")])
+    assert [e.statut for e in emails] == [C.PUBLIEE]          # rien de deviné
+    # format confirmé par une personne nommée : déduction permise
+    emails = C.classer_emails([("c.dupont@etude.test", "u")], [("Claire", "Dupont"), ("Hugo", "Zorvane")],
+                              [("Hugo", "Zorvane")])
+    assert any(e.adresse == "h.zorvane@etude.test" and e.statut == C.DEVINEE for e in emails)
