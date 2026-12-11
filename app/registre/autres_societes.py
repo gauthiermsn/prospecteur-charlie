@@ -15,6 +15,7 @@ from datetime import datetime
 import httpx
 
 from app.registre.client import ErreurRegistre, Rythme, nouveau_client, obtenir
+from app.registre.metiers import est_role_de_controle
 from app.registre.recherche import SOURCE_REGISTRE
 
 URL_SEARCH = "https://recherche-entreprises.api.gouv.fr/search"
@@ -77,7 +78,7 @@ class BilanAutres:
 
 def _a_chercher(connexion, recherche_id):
     lignes = connexion.execute(
-        """SELECT d.siren, d.nom, d.prenoms, MIN(e.code_postal) AS code_postal
+        """SELECT d.siren, d.nom, d.prenoms, d.qualite, MIN(e.code_postal) AS code_postal
            FROM selections s JOIN dirigeants d ON d.siren = s.siren
            LEFT JOIN etablissements e ON e.siren = s.siren
            WHERE s.recherche_id = ? AND d.type = 'personne' AND d.protege = 0
@@ -86,6 +87,8 @@ def _a_chercher(connexion, recherche_id):
     par_cabinet: dict[str, int] = {}
     choisis = []
     for l in lignes:
+        if est_role_de_controle(l["qualite"]):
+            continue   # commissaire aux comptes, liquidateur… : pas un dirigeant du cabinet
         if par_cabinet.get(l["siren"], 0) >= PAR_CABINET:
             continue
         par_cabinet[l["siren"]] = par_cabinet.get(l["siren"], 0) + 1

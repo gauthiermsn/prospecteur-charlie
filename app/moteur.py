@@ -34,8 +34,8 @@ from app.selection import TAILLE_LOT, selectionner
 from app.sites import serper
 from app.sites.linkedin import chercher_linkedin
 from app.journal import OSM_INDISPONIBLE, noter, pour_le_cgp
-from app.officiel.en_ligne import charger as charger_officiel
-from app.officiel.rattachement import BilanRattachement, cabinets_concernes, rattacher
+from app.officiel.en_ligne import charger as charger_officiel, charger_departements
+from app.officiel.rattachement import BilanRattachement, a_chercher_dans_le_departement, cabinets_concernes, rattacher
 from app.registre.autres_societes import chercher_autres_societes
 from app.sites.recherche_sites import chercher_sites, reessayer_osm
 from app.sites.verification import Politesse
@@ -190,7 +190,22 @@ async def _sources_officielles(travail: "Travail", connexion: sqlite3.Connection
     travail.avertissements += chargement.avertissements
     try:
         etape.message = "rattachement des annuaires officiels"
-        return rattacher(connexion, chargement.connexion, travail.recherche_id)
+        bilan = rattacher(connexion, chargement.connexion, travail.recherche_id)
+        # Médecins ou dentistes absents de leur code postal : tout leur département, si besoin
+        demandes, sirens = a_chercher_dans_le_departement(connexion, bilan)
+        if demandes:
+            etape.message = "annuaire santé du département"
+            await charger_departements(chargement, demandes, transport=dep.transport_officiel, rythme=dep.rythme_api)
+            travail.avertissements += [a for a in chargement.avertissements if a not in travail.avertissements]
+            second = rattacher(connexion, chargement.connexion, sirens=sirens)
+            bilan.rattaches += second.rattaches
+            bilan.telephones += second.telephones
+            bilan.professionnels += second.professionnels
+            bilan.par_source.update(second.par_source)
+            bilan.par_methode.update(second.par_methode)
+            bilan.echecs = {s: r for s, r in {**bilan.echecs, **second.echecs}.items()
+                            if s in second.echecs or s not in sirens}
+        return bilan
     finally:
         chargement.connexion.close()
 

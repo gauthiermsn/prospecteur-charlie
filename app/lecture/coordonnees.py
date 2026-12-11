@@ -27,9 +27,17 @@ EMAIL_RE = re.compile(
     r"(?<![a-z0-9._%+\-])[a-z0-9][a-z0-9._%+\-]{0,63}@"
     r"[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?){0,6}\.[a-z]{2,24}"
     r"(?![a-z0-9\-])", re.I)
-_DOMAINES_BIDON = ("example.com", "example.org", "domain.com", "email.com", "votredomaine.fr",
+_DOMAINES_BIDON = ("example.com", "example.org", "example.fr", "domain.com", "email.com", "votredomaine.fr",
                    "sentry.io", "wixpress.com", "sentry-next.wixpress.com", "votresite.fr", "exemple.fr",
-                   "mail.com", "test.com")
+                   "exemple.com", "mail.com", "test.com", "yoursite.com", "yourdomain.com", "yourcompany.com",
+                   "votre-domaine.fr", "votre-domaine.com", "votredomaine.com", "votresite.com", "monsite.fr",
+                   "monsite.com", "mondomaine.fr", "mondomaine.com", "nomdedomaine.fr", "nomdedomaine.com",
+                   "website.com", "company.com", "domaine.fr", "domaine.com", "site.com", "site.fr",
+                   "votreentreprise.fr", "entreprise.com")
+# Parties locales d'exemple (« votre.email@… », « prenom.nom@… »)
+_LOCAUX_BIDON = re.compile(r"^(?:votre|your|you|prenom|firstname|name|nom|user|username|exemple|example|test|"
+                           r"john\.?doe|jean\.?dupont|xxx+|email|e-mail|mail|adresse)(?:[._\-]?(?:nom|name|email|mail|"
+                           r"prenom|lastname|adresse))?$")
 _EXTENSIONS_IMAGES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".js", ".css")
 _AT_DOT = re.compile(
     r"(?<![a-z0-9._%+\-])([a-z0-9][a-z0-9._%+\-]{0,63})\s{0,3}(?:\[\s{0,3}(?:at|arobase)\s{0,3}\]|"
@@ -55,6 +63,8 @@ def _nettoyer(adresse: str) -> str:
         return ""
     domaine = adresse.rpartition("@")[2]
     if domaine in _DOMAINES_BIDON or domaine.endswith(_EXTENSIONS_IMAGES) or re.search(r"@\d+x\.", adresse):
+        return ""
+    if _LOCAUX_BIDON.match(adresse.split("@", 1)[0]) or re.match(r"(?:example|exemple|your|votre)", domaine):
         return ""
     return adresse
 
@@ -119,6 +129,29 @@ gmail.com googlemail.com hotmail.com hotmail.fr outlook.com outlook.fr live.fr l
 yahoo.fr yahoo.com orange.fr wanadoo.fr free.fr sfr.fr neuf.fr laposte.net aol.com icloud.com
 me.com bbox.fr numericable.fr gmx.fr gmx.com protonmail.com proton.me
 """.split())
+
+
+# Messageries professionnelles des ordres (le cabinet peut y avoir son adresse).
+MESSAGERIES_PRO = ("notaires.fr", "avocat.fr", "mssante.fr", "medecin.mssante.fr", "pharmacien.mssante.fr")
+
+
+def email_du_cabinet(adresse: str, domaine_site: str) -> bool:
+    """Une adresse lue sur le site n'est gardée que si elle est sur le domaine du site
+    (ou un sous-domaine), sur une messagerie grand public, ou sur la messagerie
+    de l'ordre (notaires.fr, avocat.fr…). Test de Toulouse : direction.education@
+    mairie-toulouse.fr ou support@ovh.com lus sur un site qui n'était pas le bon."""
+    domaine = adresse.rpartition("@")[2].lower()
+    site = (domaine_site or "").lower().removeprefix("www.")
+    if not domaine:
+        return False
+    if site and (domaine == site or domaine.endswith("." + site) or site.endswith("." + domaine)):
+        return True
+    racine_site = site.rsplit(".", 1)[0] if site else ""
+    if racine_site and domaine.rsplit(".", 1)[0] == racine_site:
+        return True                       # etude-x.fr ↔ etude-x.com
+    if domaine in MESSAGERIES_PUBLIQUES:
+        return True
+    return any(domaine == m or domaine.endswith("." + m) for m in MESSAGERIES_PRO)
 
 
 def est_generale(adresse: str) -> bool:
@@ -277,3 +310,37 @@ def telephones_de_la_page(html: str) -> list[str]:
     for m in _TEL.finditer(texte):
         ajouter(m.group(0), texte[max(0, m.start() - 25):m.start()])
     return trouves
+
+
+# ---------- Téléphone d'une autre région ----------
+# Indicatifs des fixes : 01 Île-de-France, 02 Nord-Ouest, 03 Nord-Est, 04 Sud-Est,
+# 05 Sud-Ouest (plan de numérotation de l'Arcep). Un fixe d'une autre zone que le
+# cabinet est « douteux » : caché par défaut, visible sur la fiche avec la mention.
+ZONES = {
+    "01": "75 77 78 91 92 93 94 95",
+    "02": "14 18 22 27 28 29 35 36 37 41 44 45 49 50 53 56 61 72 76 85 974 976",
+    "03": "02 08 10 21 25 39 51 52 54 55 57 58 59 60 62 67 68 70 71 80 88 89 90",
+    "04": "01 03 04 05 06 07 11 13 15 20 26 30 34 38 42 43 48 63 66 69 73 74 83 84",
+    "05": "09 12 16 17 19 23 24 31 32 33 40 46 47 64 65 79 81 82 86 87 971 972 973",
+}
+_ZONE_DU_DEPARTEMENT = {d: z for z, liste in ZONES.items() for d in liste.split()}
+
+
+def zone_du_code_postal(code_postal: str | None) -> str | None:
+    cp = (code_postal or "").strip()
+    if not re.fullmatch(r"\d{5}", cp):
+        return None
+    return _ZONE_DU_DEPARTEMENT.get(cp[:3]) or _ZONE_DU_DEPARTEMENT.get(cp[:2])
+
+
+def telephone_douteux(numero: str, codes_postaux) -> str | None:
+    """La raison si ce FIXE est d'une autre région que le cabinet, sinon None.
+    Les 09, portables et numéros spéciaux ne sont pas géographiques : jamais douteux."""
+    indicatif = (numero or "")[:2]
+    if indicatif not in ZONES:
+        return None
+    zones = {z for z in (zone_du_code_postal(cp) for cp in codes_postaux or ()) if z}
+    if not zones or indicatif in zones:
+        return None
+    return (f"numéro d'une autre région (indicatif {indicatif}) que le cabinet "
+            f"(indicatif {'/'.join(sorted(zones))} attendu)")

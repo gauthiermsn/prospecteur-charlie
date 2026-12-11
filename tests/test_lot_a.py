@@ -54,11 +54,21 @@ def test_lieux_sans_site_gardes_pour_leur_telephone():
 # ---------- Domaine deviné ----------
 
 def test_candidats_de_domaine():
-    assert domaines.candidats("SCP DUPONT", "notaire") == [
-        "https://dupont.fr/", "https://etude-dupont.fr/", "https://dupont-notaires.fr/", "https://office-dupont.fr/"]
+    assert domaines.candidats("SCP DURANDAL", "notaire") == [
+        "https://durandal.fr/", "https://etude-durandal.fr/", "https://durandal-notaires.fr/", "https://office-durandal.fr/"]
     assert domaines.candidats("PHARMACIE EPSILON", "pharmacie")[:2] == [
         "https://epsilon.fr/", "https://pharmacie-epsilon.fr/"]
-    assert domaines.candidats("MONSIEUR PAUL HENRY", "médecin")[0] == "https://paul-henry.fr/"
+    assert domaines.candidats("MONSIEUR PAUL ZORVANE", "médecin")[0] == "https://paul-zorvane.fr/"
+    # Test de Toulouse : pas de devinette sans mot fort (lieu, mot courant, nom ou prénom répandus)
+    assert domaines.candidats("SCP DUPONT", "notaire") == []
+    assert domaines.candidats("TOULOUSE IMMOBILIER", "agent immobilier") == []
+    assert domaines.candidats("CABINET L IMMEUBLE", "agent immobilier") == []
+    assert domaines.candidats("BA NGUYEN", "avocat") == []
+    assert domaines.candidats("OCCITANIE FINANCES", "courtier") == []
+    assert domaines.candidats("AT GESTION PRIVEE", "courtier") == []
+    assert domaines.candidats("INDEX (INDEX)", "expert-comptable") == []
+    assert domaines.candidats("GM FINANCE (HORIZON INVEST)", "courtier") == []
+    assert domaines.candidats("EXEMPLEVILLE CONSEIL", "avocat", ["EXEMPLEVILLE"]) == []  # commune du cabinet
     assert domaines.candidats("CABINET", "avocat") == []                 # rien de distinctif
     assert domaines.candidats("ETA", "notaire") == []                    # trop court
     assert domaines.candidats("SCP ALPHA BETA GAMMA DELTA", "notaire") == []  # trop long
@@ -87,15 +97,18 @@ def preparer(base):
     r = creer_recherche(base)
     ajouter(base, r, "900000701", "PHARMACIE EXEMPLE OMEGA", "pharmacie", 50.0)
     ajouter(base, r, "900000702", "SELARL EXEMPLE SIGMA", "dentiste", 50.01)
-    ajouter(base, r, "900000703", "SCP DUPONT", "notaire", 50.05)
+    ajouter(base, r, "900000703", "SCP DURANDAL", "notaire", 50.05)
     ajouter(base, r, "900000704", "SCP DURANDO", "notaire", 50.06)
     selectionner(base, r, ["notaires", "pharmacies", "dentistes"])
     return r
 
 
 PAGES_DEVINEES = {
-    ("dupont.fr", "/"): html("<h1>Plomberie Martin</h1><p>Exempleville</p>"),   # la ville seule : non
-    ("etude-dupont.fr", "/"): html("<h1>Étude Dupont, notaires à Exempleville</h1>"),
+    ("durandal.fr", "/"): html("<h1>Plomberie Martin</h1><p>Exempleville</p>"),   # la ville seule : non
+    # nom + métier ne suffit pas pour un domaine deviné…
+    ("etude-durandal.fr", "/"): html("<h1>Étude Durandal, notaires</h1><a href='/mentions-legales'>Mentions légales</a>"),
+    # … mais le nom et le code postal du cabinet sur ses mentions légales, oui
+    ("etude-durandal.fr", "/mentions-legales"): html("<p>Étude Durandal, adresse 99000 Exempleville</p>"),
     ("durando.fr", "/"): html("<h1>Bienvenue</h1><p>Exempleville</p>"),
 }
 
@@ -112,8 +125,8 @@ def test_osm_telephone_et_domaine_devine(base):
 
     sites = {s["siren"]: dict(s) for s in base.execute("SELECT * FROM sites")}
     assert sites["900000703"]["statut"] == "trouvé" and sites["900000703"]["source"] == SOURCE_DEVINE
-    assert sites["900000703"]["url"] == "https://etude-dupont.fr/"
-    assert "nom complet" in sites["900000703"]["raison"]
+    assert sites["900000703"]["url"] == "https://etude-durandal.fr/"
+    assert "code postal" in sites["900000703"]["raison"] and "mentions-legales" in sites["900000703"]["raison"]
     assert sites["900000704"]["statut"] == "non trouvé"    # la ville seule ne suffit pas
     assert "nom de domaine deviné" in sites["900000704"]["raison"]
     assert bilan.categories["notaire"].devines == 1

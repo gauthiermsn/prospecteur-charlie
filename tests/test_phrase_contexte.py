@@ -14,7 +14,7 @@ def test_phrase_complete():
     texte = phrase_contexte(categorie="avocat", date_creation="1981-03-02", tranche="01", distance_km=1.2,
                             personnes=[michel], finances=[("2023", 310_000)],
                             specialites=["droit des sociétés", "successions"], site_lu=True, aujourdhui=AUJOURDHUI)
-    assert texte == ("Cabinet d'avocats créé en 1981 (45 ans), 1 ou 2 salariés, à 1 km. "
+    assert texte == ("Cabinet d'avocats créé en 1981, 1 ou 2 salariés, à 1 km. "
                      "Dirigé par Michel DIDIER-BALESTIER, qui dirige aussi 2 SCI et une holding. "
                      "Chiffre d'affaires 2023 : 310 k€ (années précédentes non publiées). "
                      "Spécialités lues sur le site : droit des sociétés, successions.")
@@ -34,7 +34,7 @@ def test_deux_dirigeants_et_deux_annees():
     texte = phrase_contexte(categorie="notaire", date_creation="2026-06-01", tranche="11", distance_km=0.4,
                             personnes=[a, b], finances=[("2024", 1_250_000), ("2023", 980_000)],
                             specialites=[], site_lu=True, aujourdhui=AUJOURDHUI)
-    assert "Office notarial créé en 2026 (moins d’un an), 10 à 19 salariés, à 0,4 km." in texte
+    assert "Office notarial créé en 2026, 10 à 19 salariés, à 0,4 km." in texte
     assert "Dirigé par Claire EXEMPLE et Jean MODELE, qui dirige aussi une SCI." in texte
     assert "Chiffre d'affaires 2024 : 1,2 M€ (2023 : 980 k€)." in texte
     assert texte.endswith("Spécialités : non publiées sur le site.")

@@ -21,6 +21,7 @@ import httpx
 
 from app.registre.client import ErreurRegistre, Rythme, nouveau_client
 from app.registre.geocodage import simplifier
+from app.registre.metiers import est_role_de_controle
 from app.sites import serper
 
 SOURCE = "moteur de recherche (Serper)"
@@ -88,9 +89,11 @@ def personnes_a_chercher(connexion: sqlite3.Connection, recherche_id: int) -> li
             (cab["siren"],))]
         if not gens:
             for d in connexion.execute(
-                    """SELECT prenoms, nom FROM dirigeants WHERE siren = ? AND type = 'personne'
+                    """SELECT prenoms, nom, qualite FROM dirigeants WHERE siren = ? AND type = 'personne'
                        AND protege = 0 AND nom IS NOT NULL AND prenoms IS NOT NULL ORDER BY id""",
                     (cab["siren"],)):
+                if est_role_de_controle(d["qualite"]):
+                    continue
                 prenom = d["prenoms"].split()[0].split(",")[0].title()
                 gens.append((prenom, d["nom"].title()))
         for prenom, nom in gens[:MAX_PAR_CABINET]:

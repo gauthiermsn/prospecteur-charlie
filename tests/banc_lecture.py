@@ -17,6 +17,7 @@ from pathlib import Path
 import httpx
 
 from app.base import ouvrir_base
+from app.lecture import coordonnees as C
 from app.lecture.lecture_sites import lire_sites
 from app.sites.reseau import TransportPublic
 from app.sites.verification import Politesse
@@ -258,9 +259,15 @@ def executer(chemin_base: Path | None = None):
     r = preparer_base(connexion)
     temps = _TempsFactice()
     debut = time.perf_counter()
-    bilan = asyncio.run(lire_sites(connexion, r, transport_sites=transport_banc(),
-                                   politesse=Politesse(horloge=temps.horloge, sommeil=temps.sommeil),
-                                   aujourdhui=AUJOURDHUI))
+    # webmail.test joue le rôle d'une messagerie grand public (données fictives uniquement)
+    ancien = C.MESSAGERIES_PUBLIQUES
+    C.MESSAGERIES_PUBLIQUES = ancien | {"webmail.test"}
+    try:
+        bilan = asyncio.run(lire_sites(connexion, r, transport_sites=transport_banc(),
+                                       politesse=Politesse(horloge=temps.horloge, sommeil=temps.sommeil),
+                                       aujourdhui=AUJOURDHUI))
+    finally:
+        C.MESSAGERIES_PUBLIQUES = ancien
     bilan.duree = time.perf_counter() - debut
     bilan.attente_politesse = temps.t
     resultats = [comparer(cas, ce_qui_a_ete_lu(connexion, cas["siren"])) for cas in BANC]

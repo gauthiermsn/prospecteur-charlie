@@ -2,7 +2,8 @@
 
 Service : API tabulaire de data.gouv.fr (gratuite, sans clé ni inscription ; 100 requêtes
 par seconde annoncées, 200 lignes par page au plus). Vérifié le 9 décembre 2026 :
-- Annuaire Santé (RPPS) : filtre par code postal et code profession ;
+- Annuaire Santé (RPPS) : filtre par code postal et code profession ; ou par plage de codes
+  postaux (« __greater » / « __strictly_less », vérifié le 11/12/2026) pour tout un département ;
 - FINESS d'Atlasanté : filtre par code postal et catégorie 620 (pharmacie d'officine) ;
 - Annuaire des avocats (CNB) : filtre par code postal.
 On ne demande que les codes postaux des cabinets choisis. Les lignes reçues vont dans une
@@ -141,6 +142,51 @@ async def _charger_source(client, rythme, cle: str, besoin: dict, chargement: Ch
     chargement.lignes[cle] = len(gardees)
 
 
+def plage_du_departement(dep: str) -> tuple[str, str]:
+    """Codes postaux d'un département : « 31 » → de 31000 à 31999 (« 20 » : Corse ; « 971 »…)."""
+    if len(dep) == 3:
+        return f"{dep}00", f"{int(dep) + 1}00"
+    return f"{dep}000", f"{int(dep) + 1:02d}000"
+
+
+async def charger_departements(chargement: Chargement, demandes: set[tuple[str, str]], *,
+                               transport: httpx.AsyncBaseTransport | None = None,
+                               rythme: Rythme | None = None) -> None:
+    """Annuaire Santé : toutes les lignes d'un département pour une profession (filtre sur une
+    plage de codes postaux). Sert à rattacher un entrepreneur individuel absent de son code
+    postal, avec la garantie de voir tous ses homonymes du département. Un département trop
+    grand (plus de 10 000 lignes) est abandonné : on ne rattache rien plutôt que mal."""
+    if not demandes:
+        return
+    source = SOURCES["sante"]
+    rythme = rythme or Rythme(PAR_SECONDE)
+    base = chargement.connexion
+    base.execute("CREATE TABLE IF NOT EXISTS departements_lus (departement TEXT, code_profession TEXT, "
+                 "PRIMARY KEY (departement, code_profession))")
+    deja = {(r[0], r[1]) for r in base.execute("SELECT departement, code_profession FROM departements_lus")}
+    async with nouveau_client(transport) as client:
+        try:
+            ressource = await _ressource(client, rythme, source)
+        except SourceIndisponible as erreur:
+            chargement.avertissements.append(str(erreur))
+            return
+        limite = asyncio.Semaphore(EN_PARALLELE)
+        colonne = TABLES["sante"][1]
+        for dep, profession in sorted(demandes - deja):
+            debut, fin = plage_du_departement(dep)
+            filtres = {f"{colonne}__greater": debut, f"{colonne}__strictly_less": fin,
+                       "Code profession__exact": profession}
+            try:
+                lignes = await _lignes(client, rythme, limite, source, ressource["id"], filtres, chargement)
+            except SourceIndisponible as erreur:
+                chargement.avertissements.append(str(erreur))
+                continue
+            gardees = [t for t in (ligne_sante_api(d) for d in lignes) if t]
+            base.executemany(f"INSERT INTO sante VALUES ({', '.join('?' * COLONNES['sante'])})", gardees)
+            base.execute("INSERT OR IGNORE INTO departements_lus VALUES (?, ?)", (dep, profession))
+            chargement.lignes["sante (département)"] += len(gardees)
+
+
 async def charger(cabinets, *, transport: httpx.AsyncBaseTransport | None = None,
                   rythme: Rythme | None = None) -> Chargement:
     """Interroge en ligne les sources utiles aux cabinets donnés (catégorie + codes postaux).
@@ -161,4 +207,4 @@ async def charger(cabinets, *, transport: httpx.AsyncBaseTransport | None = None
     return chargement
 
 
-__all__ = ["Chargement", "besoins", "charger", "SANTE", "FINESS", "AVOCATS"]
+__all__ = ["Chargement", "besoins", "charger", "charger_departements", "SANTE", "FINESS", "AVOCATS"]

@@ -230,6 +230,7 @@ def arreter(numero: int):
 def page_prospects(request: Request):
     with base() as connexion:
         cabinets = prospects.liste(connexion)
+        caches = prospects.caches_par_les_regles(connexion)
         derniere = connexion.execute(
             "SELECT id, ville, rayon_km, metiers FROM recherches ORDER BY id DESC LIMIT 1").fetchone()
         restants = 0
@@ -238,7 +239,7 @@ def page_prospects(request: Request):
                                                     (derniere["id"],))}
             restants = sum(1 for c in candidats(connexion, derniere["id"], json.loads(derniere["metiers"]))
                            if c.siren not in deja)
-    return afficher(request, "prospects.html", "prospects", cabinets=cabinets,
+    return afficher(request, "prospects.html", "prospects", cabinets=cabinets, caches=caches,
                     derniere=dict(derniere) if derniere else None, restants=restants,
                     en_cours=app.state.moteur.en_cours())
 

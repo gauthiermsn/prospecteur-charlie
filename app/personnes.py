@@ -10,6 +10,7 @@ import sqlite3
 from dataclasses import dataclass, field
 
 from app.registre.autres_societes import cle_personne, normaliser
+from app.registre.metiers import est_role_de_controle
 
 SOURCE_SITE = "site du cabinet"
 
@@ -107,8 +108,8 @@ def personnes_du_cabinet(connexion: sqlite3.Connection, siren: str) -> list[Pers
 
     # 1. Registre officiel : les dirigeants (décideurs)
     for d in q("SELECT * FROM dirigeants WHERE siren = ? AND type = 'personne' AND protege = 0 ORDER BY id"):
-        if not d["nom"]:
-            continue
+        if not d["nom"] or est_role_de_controle(d["qualite"]):
+            continue   # commissaire aux comptes, liquidateur… : pas un décideur
         p = personne(d["prenoms"] or "", d["nom"])
         p.roles.append(Info((d["qualite"] or "dirigeant").lower(), d["source"], d["lu_le"], url_registre))
         p.decideur, p.rang = True, max(p.rang, 100)

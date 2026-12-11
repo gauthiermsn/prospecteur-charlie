@@ -148,4 +148,4 @@ def test_fiche_d_un_site_protege(base_complete):
 
 def test_resume_court(base_complete):
     f = fiche(base_complete, "900000601", aujourdhui=AUJOURDHUI)
-    assert resume_court(f) == "41 ans · effectif non publié"
+    assert resume_court(f) == "créé en 1985 · effectif non publié"

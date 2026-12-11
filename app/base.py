@@ -231,6 +231,7 @@ CREATE TABLE IF NOT EXISTS telephones (
     source_url TEXT NOT NULL,           -- page du site, ou objet OpenStreetMap
     lu_le      TEXT NOT NULL,
     source     TEXT NOT NULL DEFAULT 'site',   -- site ou OpenStreetMap
+    douteux    TEXT,                    -- raison (ex. autre région) : caché par défaut ; NULL = sûr
     PRIMARY KEY (siren, numero)
 );
 
@@ -333,6 +334,7 @@ COLONNES_AJOUTEES = (
     ("emails", "verification_detail", "TEXT"),
     ("emails", "verifie_par", "TEXT"),
     ("emails", "verifie_le", "TEXT"),
+    ("telephones", "douteux", "TEXT"),
 )
 
 

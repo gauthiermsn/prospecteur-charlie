@@ -277,7 +277,8 @@ def test_rattachement_sur(base):
 
 def test_un_numero_du_site_garde_sa_source(base):
     c, r = base
-    c.execute("INSERT INTO telephones VALUES ('900000004', '03 20 00 00 01', 'fixe', 'https://dentaire.test/', '2026-12-08', 'site')")
+    c.execute("INSERT INTO telephones (siren, numero, type, source_url, lu_le, source) "
+              "VALUES ('900000004', '03 20 00 00 01', 'fixe', 'https://dentaire.test/', '2026-12-08', 'site')")
     c.commit()
     _rattacher_en_ligne(c, r)
     assert c.execute("SELECT source FROM telephones WHERE numero = '03 20 00 00 01'").fetchone()[0] == "site"

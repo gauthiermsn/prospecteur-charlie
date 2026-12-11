@@ -291,9 +291,9 @@ def test_recherche_des_sites(base):
     assert sites["900000103"]["statut"] == "non trouvé" and sites["900000103"]["url"] is None
     # Redirection vers une adresse privée : refusée
     assert sites["900000104"]["statut"] == "non trouvé"
-    # Page sans le nom ni la ville : douteux
+    # Page sans preuve (ni SIREN, ni nom avec adresse ou métier) : douteux
     assert sites["900000105"]["statut"] == "douteux"
-    assert "ni le nom ni la ville" in sites["900000105"]["raison"]
+    assert "aucune preuve" in sites["900000105"]["raison"]
     # robots.txt interdit : douteux, et la page d'accueil n'est pas lue
     assert sites["900000106"]["statut"] == "douteux" and "robots.txt" in sites["900000106"]["raison"]
     assert all(s["lu_le"] for s in sites.values())

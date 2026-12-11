@@ -460,12 +460,14 @@ def _cle_url(url: str) -> str:
     return f"{p.netloc.lower().removeprefix('www.')}{p.path.rstrip('/') or '/'}"
 
 
-def liens_du_menu(html: str, url_page: str, limite: int = 5) -> list[str]:
+def liens_du_menu(html: str, url_page: str, limite: int = 5, familles: tuple[str, ...] | None = None) -> list[str]:
     """Les liens du site vers ses pages utiles : équipe / le cabinet (2), mentions légales,
-    contact, puis recrutement ou compétences. Même site seulement, jamais de fichiers ni d'articles."""
+    contact, puis recrutement ou compétences. Même site seulement, jamais de fichiers ni d'articles.
+    familles : seulement certaines familles (ex. (« mentions », « contact ») pour prouver un site)."""
+    familles_liens = [f for f in _FAMILLES_LIENS if familles is None or f[0] in familles]
     base = urlparse(url_page)
     vus = {_cle_url(url_page)}
-    par_famille: dict[str, list] = {f: [] for f, _, _ in _FAMILLES_LIENS}
+    par_famille: dict[str, list] = {f: [] for f, _, _ in familles_liens}
     for i, m in enumerate(re.finditer(r'(?is)<a\b[^>]*?href\s*=\s*["\']([^"\'#][^"\']*)["\'][^>]*>(.*?)</a>',
                                       retirer_code(html or ""))):
         href = html_lib.unescape(m.group(1)).strip()
@@ -482,15 +484,15 @@ def liens_du_menu(html: str, url_page: str, limite: int = 5) -> list[str]:
         texte = re.sub(r"[^a-z0-9]+", "-", texte).strip("-")
         segments = [re.sub(r"\.(?:html?|php|aspx?)$", "", s)
                     for s in sans_accents(nfc(unquote(p.path))).lower().split("/") if s]
-        for famille, _, motif in _FAMILLES_LIENS:
+        for famille, _, motif in familles_liens:
             entier = rf"^(?:nos-|notre-|l-|la-|le-|les-)?(?:{motif})$"
             if any(re.search(entier, s) for s in segments) or (len(texte.split("-")) <= 4 and re.search(entier, texte)):
                 vus.add(cle)
                 par_famille[famille].append((len(p.path), i, url))
                 break
     choisis = []
-    for famille, quota, _ in _FAMILLES_LIENS:
+    for famille, quota, _ in familles_liens:
         choisis += [u for *_, u in sorted(par_famille[famille])[:quota]]
-    restants = sorted(x for f, _, _ in _FAMILLES_LIENS for x in sorted(par_famille[f]) if x[2] not in choisis)
+    restants = sorted(x for f, _, _ in familles_liens for x in sorted(par_famille[f]) if x[2] not in choisis)
     choisis += [u for *_, u in restants]
     return choisis[:limite]

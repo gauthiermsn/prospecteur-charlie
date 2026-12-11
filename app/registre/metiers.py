@@ -208,3 +208,19 @@ def classer_juridique(entreprise: dict) -> tuple[str, str]:
 def courtier_probable(entreprise: dict) -> bool:
     """Vrai si le nom évoque le courtage en crédit (le code 66.19B est très large)."""
     return bool(MOTS_COURTIER.search(_texte_du_nom(entreprise)))
+
+
+# ---------- Rôles de contrôle : pas des dirigeants (2e test de Toulouse) ----------
+# Le registre liste aussi les commissaires aux comptes, contrôleurs, liquidateurs et
+# membres du conseil de surveillance. Ce ne sont pas des décideurs du cabinet : ils ne
+# sont ni affichés, ni cherchés ailleurs. Une qualité mixte (« Gérant, Liquidateur »)
+# garde la personne : elle dirige aussi.
+_CONTROLE = re.compile(r"commissaire aux comptes|controleur des comptes|controleur de gestion|liquidateur"
+                       r"|membre du conseil de surveillance|censeur|commissaire a la fusion|commissaire aux apports")
+
+
+def est_role_de_controle(qualite: str | None) -> bool:
+    if not qualite:
+        return False
+    roles = [r.strip() for r in re.split(r",| et (?=[a-z])", simplifier(qualite)) if r.strip()]
+    return bool(roles) and all(_CONTROLE.search(r) for r in roles)

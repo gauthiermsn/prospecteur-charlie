@@ -2,16 +2,17 @@
 
 Quelques candidats seulement (4 au plus), par exemple pour « SCP DUPONT » notaire :
 dupont.fr, etude-dupont.fr, dupont-notaires.fr, office-dupont.fr.
-Un candidat n'est gardé que si la vérification le confirme de façon EXIGEANTE :
-tous les mots distinctifs du nom sur la page d'accueil (la ville seule, ou le nom
-dans l'adresse, ne suffisent pas : le domaine vient de nous, pas du cabinet).
-La lecture du site (étape 4) contrôle ensuite le SIREN dans les mentions légales.
+Un candidat n'est gardé que si la vérification le confirme de façon EXIGEANTE
+(app/sites/preuve.py) : SIREN du cabinet, ou nom + code postal ou rue, sur une même
+page ; une redirection vers un autre domaine est refusée.
+Pas de devinette si le nom n'a aucun mot fort (ville, région, mot courant, nom de
+famille ou prénom très répandu : « TOULOUSE IMMOBILIER », « BA NGUYEN »…).
 """
 
 import re
 
 from app.registre.geocodage import simplifier
-from app.sites.filtres import mots_distinctifs
+from app.sites.filtres import LIEUX, mots_distinctifs, mots_forts
 
 MAX_CANDIDATS = 4
 MAX_MOTS = 3  # au-delà, le nom est trop long pour être un domaine probable
@@ -29,9 +30,16 @@ MODELES = {
 }
 
 
-def mots_dans_l_ordre(nom: str) -> list[str]:
-    """Les mots distinctifs du nom, dans l'ordre où ils sont écrits."""
-    distinctifs = mots_distinctifs(nom)
+def _lieux(communes) -> set[str]:
+    lieux = set(LIEUX)
+    for c in communes or ():
+        lieux |= set(re.findall(r"[a-z0-9]+", simplifier(c or "")))
+    return lieux
+
+
+def mots_dans_l_ordre(nom: str, communes=()) -> list[str]:
+    """Les mots distinctifs du nom, sans les lieux, dans l'ordre où ils sont écrits."""
+    distinctifs = mots_distinctifs(nom) - _lieux(communes)
     vus = []
     for mot in re.findall(r"[a-z0-9]+", simplifier(nom)):
         if mot in distinctifs and mot not in vus:
@@ -39,9 +47,11 @@ def mots_dans_l_ordre(nom: str) -> list[str]:
     return vus
 
 
-def candidats(nom: str, categorie: str) -> list[str]:
-    """Adresses https:// à essayer, 4 au plus, dans l'ordre."""
-    mots = mots_dans_l_ordre(nom)
+def candidats(nom: str, categorie: str, communes=()) -> list[str]:
+    """Adresses https:// à essayer, 4 au plus, dans l'ordre. Aucune sans mot fort."""
+    if not mots_forts(nom, communes):
+        return []
+    mots = mots_dans_l_ordre(nom, communes)
     if not mots or len(mots) > MAX_MOTS or sum(len(m) for m in mots) < 4:
         return []
     racine = "-".join(mots)

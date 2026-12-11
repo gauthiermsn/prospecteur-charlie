@@ -5,7 +5,8 @@
 2. Si rien de sûr et qu'une clé Serper existe : « nom du cabinet + ville ».
 3. Sinon, gratuit : quelques noms de domaine devinés (etude-dupont.fr…), gardés
    seulement si le nom complet du cabinet est sur la page.
-4. Chaque site candidat est vérifié (robots.txt, page d'accueil, nom ou ville).
+4. Chaque site candidat est vérifié : robots.txt, page d'accueil, et une PREUVE FORTE
+   que c'est bien le cabinet (SIREN, ou nom + adresse, ou nom + métier : app/sites/preuve.py).
 Les cabinets déjà traités ne sont pas refaits. 8 cabinets en parallèle, mais
 toujours 1 à 2 s entre deux pages d'un même site.
 """
@@ -20,10 +21,11 @@ from datetime import datetime
 import httpx
 
 from app.registre.client import USER_AGENT, ErreurRegistre, Rythme, nouveau_client
-from app.lecture.coordonnees import FIXE, type_de_numero
+from app.lecture.coordonnees import FIXE, telephone_douteux, type_de_numero
 from app.sites import domaines, osm, serper
 from app.sites.filtres import normaliser_domaine
 from app.sites.reseau import client_sites
+from app.sites.preuve import identite as identite_de
 from app.sites.verification import DOUTEUX, TROUVE, Politesse, verifier
 
 PARALLELES = 8
@@ -77,10 +79,12 @@ def _telephone_osm(connexion, siren, lieu: osm.LieuOSM) -> bool:
     que s'il est publié sur le site du cabinet (décision de l'étape 4)."""
     if not lieu.telephone or type_de_numero(lieu.telephone) != FIXE:
         return False
+    codes_postaux = [r[0] for r in connexion.execute("SELECT code_postal FROM etablissements WHERE siren = ?", (siren,))]
     curseur = connexion.execute(
-        "INSERT OR IGNORE INTO telephones (siren, numero, type, source_url, lu_le, source) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        (siren, lieu.telephone, FIXE, lieu.lien, datetime.now().isoformat(timespec="seconds"), SOURCE_OSM))
+        "INSERT OR IGNORE INTO telephones (siren, numero, type, source_url, lu_le, source, douteux) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (siren, lieu.telephone, FIXE, lieu.lien, datetime.now().isoformat(timespec="seconds"), SOURCE_OSM,
+         telephone_douteux(lieu.telephone, codes_postaux)))
     connexion.commit()
     return curseur.rowcount > 0
 
@@ -154,6 +158,7 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
 
         async def _un_cabinet(cab):
             ville = cab["commune"] or recherche["ville"]
+            identite = identite_de(connexion, cab["siren"])
             douteux = None
             essayes = set()
 
@@ -162,7 +167,7 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
                 bilan.telephones_osm += 1
             if lieu and lieu.url:
                 essayes.add(normaliser_domaine(lieu.url))
-                verdict = await verifier(client_web, politesse, lieu.url, cab["nom"], ville)
+                verdict = await verifier(client_web, politesse, lieu.url, identite)
                 if verdict.statut == TROUVE:
                     return TROUVE, verdict.url, SOURCE_OSM, verdict.raison
                 if verdict.statut == DOUTEUX:
@@ -180,18 +185,18 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
                     resultats = []
                 url = serper.choisir(cab["nom"], resultats)
                 if url and normaliser_domaine(url) not in essayes:
-                    verdict = await verifier(client_web, politesse, url, cab["nom"], ville)
+                    verdict = await verifier(client_web, politesse, url, identite)
                     if verdict.statut == TROUVE:
                         return TROUVE, verdict.url, SOURCE_SERPER, verdict.raison
                     if verdict.statut == DOUTEUX and douteux is None:
                         douteux = (verdict.url, SOURCE_SERPER, verdict.raison)
 
             if deviner:
-                for candidat in domaines.candidats(cab["nom"], cab["categorie"]):
+                for candidat in domaines.candidats(cab["nom"], cab["categorie"], identite.communes):
                     if normaliser_domaine(candidat) in essayes:
                         continue
                     essayes.add(normaliser_domaine(candidat))
-                    verdict = await verifier(client_web, politesse, candidat, cab["nom"], ville, exigeant=True)
+                    verdict = await verifier(client_web, politesse, candidat, identite, exigeant=True)
                     if verdict.statut == TROUVE:
                         return TROUVE, verdict.url, SOURCE_DEVINE, verdict.raison
 
@@ -239,7 +244,8 @@ async def reessayer_osm(connexion: sqlite3.Connection, recherche_id: int, *,
            GROUP BY c.siren ORDER BY s.rang""", (recherche_id, TROUVE)).fetchall()
     if not cabinets:
         return bilan
-    async with nouveau_client(transport_api) as client_api,             client_sites(USER_AGENT, transport_sites) as client_web:
+    async with nouveau_client(transport_api) as client_api, \
+            client_sites(USER_AGENT, transport_sites) as client_web:
         try:
             lieux = await osm.lieux_de_la_zone(
                 client_api, recherche["latitude"], recherche["longitude"],
@@ -260,8 +266,7 @@ async def reessayer_osm(connexion: sqlite3.Connection, recherche_id: int, *,
             if not lieu.url:
                 return
             async with limite:
-                verdict = await verifier(client_web, politesse, lieu.url, cab["nom"],
-                                         cab["commune"] or recherche["ville"])
+                verdict = await verifier(client_web, politesse, lieu.url, identite_de(connexion, cab["siren"]))
             if verdict.statut == TROUVE:
                 connexion.execute("DELETE FROM sites WHERE siren = ?", (cab["siren"],))
                 _enregistrer(connexion, cab["siren"], TROUVE, verdict.url, SOURCE_OSM,

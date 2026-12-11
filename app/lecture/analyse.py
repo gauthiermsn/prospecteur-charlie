@@ -262,7 +262,9 @@ def analyser(pages: list[tuple[str, str]], *, siren: str, nom: str, categorie: s
             if numero not in [t[0] for t in lecture.telephones]:
                 lecture.telephones.append((numero, C.type_de_numero(numero), url))
 
-    adresses = [(a, url) for url, html in pages for a in C.emails_de_la_page(html)]
+    # Seulement les adresses du domaine du site (ou d'une messagerie connue) : test de Toulouse.
+    adresses = [(a, url) for url, html in pages for a in C.emails_de_la_page(html)
+                if C.email_du_cabinet(a, domaine)]
     noms = [(p.prenom, p.nom) for p in lecture.personnes]
     lecture.emails = C.classer_emails(adresses, noms, [(p.prenom, p.nom) for p in lecture.decideurs])
 

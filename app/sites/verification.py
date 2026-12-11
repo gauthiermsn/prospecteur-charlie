@@ -1,4 +1,4 @@
-"""Vérification légère d'un site candidat : robots.txt, page d'accueil, nom ou ville.
+"""Vérification d'un site candidat : robots.txt, page d'accueil, preuve forte (SIREN, nom + adresse…).
 
 Lecture polie : robots.txt respecté, 1 à 2 secondes entre deux pages d'un même
 site (plusieurs sites différents peuvent être lus en même temps).
@@ -15,7 +15,11 @@ from urllib.robotparser import RobotFileParser
 import httpx
 
 from app.registre.geocodage import simplifier
-from app.sites.filtres import mots_distinctifs, nom_correspond_domaine, normaliser_domaine, raison_refus
+from urllib.parse import urlparse
+
+from app.lecture.personnes import liens_du_menu
+from app.sites.filtres import normaliser_domaine, raison_refus
+from app.sites.preuve import Identite, chercher_preuve, page_de_parking
 from app.sites.reseau import AdresseInterdite
 
 NOM_ROBOT = "ProspecteurCharlie"
@@ -56,12 +60,27 @@ def texte_de_page(html: str) -> str:
     return simplifier(unescape(re.sub(r"<[^>]+>", " ", html)))
 
 
-async def verifier(client: httpx.AsyncClient, politesse: Politesse, url: str,
-                   nom: str, ville: str | None, exigeant: bool = False) -> Verdict:
-    """Lit robots.txt puis la page d'accueil et décide : trouvé, douteux ou refusé.
+async def _lire(client, politesse, url):
+    """(réponse, html) ; lève les erreurs httpx."""
+    await politesse.attendre(normaliser_domaine(url))
+    page = await client.get(url)
+    html = page.content[:TAILLE_MAX_PAGE].decode(page.encoding or "utf-8", "replace")
+    return page, html
 
-    exigeant=True (domaine deviné par nous) : tous les mots distinctifs du nom
-    doivent être sur la page ; la ville ou le nom dans l'adresse ne suffisent pas.
+
+def _meme_domaine(a: str, b: str) -> bool:
+    """Même site : seuls « www. » et http → https sont admis comme différence."""
+    return normaliser_domaine(a) == normaliser_domaine(b)
+
+
+async def verifier(client: httpx.AsyncClient, politesse: Politesse, url: str,
+                   identite: Identite, exigeant: bool = False) -> Verdict:
+    """Lit robots.txt puis la page d'accueil (et, si besoin, les mentions légales et la
+    page contact) et décide : trouvé, douteux ou refusé.
+
+    Trouvé seulement avec une preuve forte (app/sites/preuve.py). exigeant=True
+    (domaine deviné par nous) : une redirection vers un autre domaine est refusée,
+    et le nom + le métier ne suffisent pas (SIREN ou adresse exigés).
     """
     domaine = normaliser_domaine(url)
 
@@ -73,6 +92,7 @@ async def verifier(client: httpx.AsyncClient, politesse: Politesse, url: str,
         return Verdict(REFUSE, url, "le site mène à une adresse non publique")
     except httpx.HTTPError:
         return Verdict(DOUTEUX, url, "le site ne répond pas")
+    regles = None
     if robots.status_code == 200 and "text/html" not in robots.headers.get("content-type", ""):
         regles = RobotFileParser()
         regles.parse(robots.text.splitlines())
@@ -80,9 +100,8 @@ async def verifier(client: httpx.AsyncClient, politesse: Politesse, url: str,
             return Verdict(DOUTEUX, url, "robots.txt interdit la lecture du site")
 
     # 2. Page d'accueil (chaque redirection est contrôlée par le transport public)
-    await politesse.attendre(domaine)
     try:
-        page = await client.get(url)
+        page, html = await _lire(client, politesse, url)
     except AdresseInterdite:
         return Verdict(REFUSE, url, "le site redirige vers une adresse non publique")
     except httpx.TooManyRedirects:
@@ -94,24 +113,38 @@ async def verifier(client: httpx.AsyncClient, politesse: Politesse, url: str,
     motif = raison_refus(finale)
     if motif:
         return Verdict(REFUSE, finale, f"redirige vers un site refusé ({motif})")
+    if exigeant and not _meme_domaine(url, finale):
+        return Verdict(REFUSE, finale, f"redirige vers un autre domaine ({normaliser_domaine(finale)})")
     if page.status_code != 200:
         return Verdict(DOUTEUX, finale, f"la page d'accueil répond par une erreur {page.status_code}")
     if "html" not in page.headers.get("content-type", "text/html"):
         return Verdict(DOUTEUX, finale, "la page d'accueil n'est pas une page web")
+    texte = texte_de_page(html)
+    if page_de_parking(texte):
+        return Verdict(REFUSE, finale, "page de parking ou de revente de nom de domaine")
 
-    # 3. Le nom du cabinet ou sa ville apparaît-il ?
-    texte = texte_de_page(page.content[:TAILLE_MAX_PAGE].decode(page.encoding or "utf-8", "replace"))
-    mots = re.findall(r"[a-z0-9]+", texte)
-    if exigeant:
-        attendus = mots_distinctifs(nom)
-        if attendus and attendus <= set(mots):
-            return Verdict(TROUVE, finale, f"nom complet du cabinet sur la page ({', '.join(sorted(attendus))})")
-        return Verdict(DOUTEUX, finale, "le nom complet du cabinet n'est pas sur la page")
-    presents = {m for m in mots_distinctifs(nom) if len(m) >= 4} & set(mots)
-    if presents:
-        return Verdict(TROUVE, finale, f"nom du cabinet sur la page ({', '.join(sorted(presents))})")
-    if nom_correspond_domaine(nom, finale):
-        return Verdict(TROUVE, finale, "nom du cabinet dans l'adresse du site")
-    if ville and re.search(rf"\b{re.escape(simplifier(ville))}\b", texte):
-        return Verdict(TROUVE, finale, f"ville du cabinet sur la page ({ville})")
-    return Verdict(DOUTEUX, finale, "ni le nom ni la ville du cabinet sur la page d'accueil")
+    # 3. Preuve forte sur l'accueil, sinon sur les mentions légales et la page contact
+    pages = [(finale, texte)]
+    raison = chercher_preuve(identite, pages, exigeant=exigeant)
+    if not raison:
+        hote = urlparse(finale).netloc.lower().removeprefix("www.")
+        for lien in liens_du_menu(html, finale, 2, familles=("mentions", "contact")):
+            if regles and not regles.can_fetch(NOM_ROBOT, lien):
+                continue
+            try:
+                reponse, html_lien = await _lire(client, politesse, lien)
+            except httpx.HTTPError:
+                continue
+            if reponse.status_code != 200 or urlparse(str(reponse.url)).netloc.lower().removeprefix("www.") != hote:
+                continue
+            pages.append((str(reponse.url), texte_de_page(html_lien)))
+            raison = chercher_preuve(identite, pages[-1:], exigeant=exigeant)
+            if raison:
+                break
+    if raison:
+        return Verdict(TROUVE, finale, raison)
+    if not identite.forts:
+        return Verdict(DOUTEUX, finale, "pas de SIREN sur le site, et le nom du cabinet est trop "
+                                        "courant pour prouver que c'est le sien")
+    return Verdict(DOUTEUX, finale, "aucune preuve que ce site est celui du cabinet "
+                                    "(ni SIREN, ni nom avec adresse ou métier)")

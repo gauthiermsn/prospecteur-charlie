@@ -41,6 +41,14 @@ ordre.pharmacien.fr pharmagarde.fr 3237.fr monpharmacien-idf.fr
 lemedecin.fr docteurclic.com dentiste.annuaire-sante.fr
 syntec-ingenierie.fr cinov.fr geometre-expert.fr
 wix.com wixsite.com wordpress.com jimdo.com jimdosite.com site123.me webnode.fr
+vosdomaines.com sedo.com sedoparking.com godaddy.com dan.com afternic.com hugedomains.com
+bodis.com parkingcrew.net above.com undeveloped.com domainmarket.com buydomains.com
+namecheap.com gandi.net ovh.com ovh.net ovhcloud.com ionos.fr ionos.com 1and1.fr lws.fr
+hostinger.fr hostinger.com o2switch.fr planethoster.com amen.fr nordnet.com register.it
+domaine.fr nom-domaine.fr reservation-domaine.fr
+laregion.fr hautsdefrance.fr iledefrance.fr auvergnerhonealpes.fr nouvelle-aquitaine.fr
+bretagne.bzh paysdelaloire.fr grandest.fr normandie.fr bourgognefranchecomte.fr
+centre-valdeloire.fr maregionsud.fr isula.corsica occitanie.fr
 """.split())
 
 # Motifs de noms de domaine refusés (annuaires génériques).
@@ -49,7 +57,11 @@ MOTIFS_REFUSES = tuple(re.compile(m) for m in (
     r"(^|[.-])(directory|listings?)[.-]",
     r"(^|\.)avis-",
 ))
-
+# Sites publics (mairies, métropoles, départements, régions…) : jamais le site d'un cabinet.
+ETIQUETTES_PUBLIQUES = frozenset("mairie ville metropole agglo agglomeration departement region "
+                                 "prefecture conseil-departemental conseil-regional".split())
+DEBUTS_PUBLICS = ("mairie-", "ville-de-", "ville-d-", "metropole-", "agglo-", "departement-",
+                  "conseil-departemental-", "prefecture-")
 # Plateformes des ordres professionnels : le domaine nu est un annuaire, mais
 # etude-xxx.notaires.fr ou dupont.avocat.fr est souvent le VRAI site du cabinet.
 # On accepte les sous-domaines, sauf ceux de l'annuaire ou du service lui-même.
@@ -103,6 +115,12 @@ def raison_refus(url_ou_domaine: str) -> str | None:
             return "annuaire, réseau social ou plateforme"
     if any(m.search(domaine) for m in MOTIFS_REFUSES):
         return "annuaire"
+    if domaine.endswith(".gouv.fr") or any(e in ETIQUETTES_PUBLIQUES or e.startswith(DEBUTS_PUBLICS)
+                                          for e in morceaux[:-1]):
+        return "site public (mairie, métropole, département, région…)"
+    etiquette = morceaux[-2] if len(morceaux) >= 2 else ""
+    if etiquette in LIEUX_NOMS_COMPLETS:
+        return "site d'une ville ou d'une région"
     return None
 
 
@@ -168,3 +186,101 @@ def nom_correspond_domaine(nom: str, url_ou_domaine: str) -> bool:
             if m not in ("de", "du", "des", "la", "le", "les", "et", "d", "l")]
     initiales = "".join(m[0] for m in tous)
     return len(initiales) >= 3 and racine.startswith(initiales)
+
+
+# ---------- Mots forts : ce qui prouve qu'une page parle de CE cabinet ----------
+# Test de Toulouse (9/12/2026) : « toulouse », « immeuble », « index », « nguyen »… ont
+# suffi à accepter des sites qui n'étaient pas ceux des cabinets. Un mot fort n'est
+# ni un lieu, ni un mot courant, ni un nom de famille ou un prénom très répandu.
+
+# Grandes villes, préfectures, régions et départements (mots simplifiés).
+LIEUX = frozenset("""
+paris marseille lyon toulouse nice nantes montpellier strasbourg bordeaux lille rennes reims
+toulon etienne havre grenoble dijon angers nimes villeurbanne clermont ferrand mans aix provence
+brest tours amiens limoges annecy perpignan boulogne billancourt metz besancon orleans rouen
+mulhouse caen nancy argenteuil montreuil roubaix tourcoing avignon nanterre poitiers versailles
+creteil pau colombes vitry asnieres courbevoie rochelle cannes antibes calais beziers ajaccio
+bastia vannes lorient quimper merignac pessac talence colmar troyes chambery valence niort
+bayonne biarritz lorraine laval cholet saumur saint nazaire lens douai arras dunkerque valenciennes
+beauvais compiegne chartres blois bourges chateauroux nevers auxerre macon chalon belfort
+montbeliard epinal charleville mezieres chaumont bar duc evreux alencon cherbourg lisieux
+vire saintlo agen montauban albi castres rodez cahors auch tarbes foix carcassonne narbonne
+sete mende ales arles gap digne draguignan frejus hyeres grasse menton bourg annemasse
+thonon vienne roanne montlucon vichy aurillac puy guéret gueret tulle brive perigueux bergerac
+angouleme cognac saintes royan mont marsan dax lourdes chatellerault vendome dreux
+laon soissons maubeuge cambrai saint quentin abbeville sedan verdun thionville sarreguemines
+haguenau saverne selestat lunel sete agde palavas
+occitanie aquitaine nouvelle bretagne normandie picardie champagne ardenne alsace bourgogne
+franche comte auvergne rhone alpes provence cote azur corse loire centre limousin poitou
+charentes languedoc roussillon midi pyrenees hauts france ile grand est pays
+gironde garonne haute ain aisne allier ardeche ardennes ariege aube aude aveyron calvados cantal
+charente cher correze creuse dordogne doubs drome eure finistere gard gers herault ille vilaine
+indre isere jura landes loir loiret lozere maine marne mayenne meurthe moselle meuse morbihan
+nievre nord oise orne pas calais puy dome bas rhin saone sarthe savoie seine maritime marne
+sevres somme tarn var vaucluse vendee vosges yonne essonne hauts seine val oise marne yvelines
+atlantique manche mediterranee ocean
+""".split())
+# Domaines qui sont des noms de ville ou de région (toulouse.fr, occitanie.fr…).
+LIEUX_NOMS_COMPLETS = frozenset("""
+paris marseille lyon toulouse nice nantes montpellier strasbourg bordeaux lille rennes reims
+toulon grenoble dijon angers nimes brest tours amiens limoges annecy perpignan metz besancon
+orleans rouen mulhouse caen nancy avignon poitiers versailles pau vannes lorient quimper niort
+bayonne laval cholet la-rochelle larochelle occitanie aquitaine nouvelle-aquitaine bretagne
+normandie alsace bourgogne auvergne provence corse grandest hautsdefrance iledefrance
+paysdelaloire centre-valdeloire
+""".split())
+MOTS_COURANTS = frozenset("""
+immeuble immeubles index prive privee prives privees horizon horizons invest investissement
+investissements capital capitaux avenir solution solutions habitat habitats maison maisons logis
+logement logements plus centre central centrale grand grande nouvelle nouveau europe europeen
+europeenne atlantique ocean sud ouest est midi soleil union alliance concept projet projets
+premier premiere expert experts expertise conseil conseils gestion patrimoine finance finances
+financiere financier global globale direct agence immobiliere transaction transactions
+residence residences prestige home homes house city ville cite pierre pierres bien biens
+avocat avocats notaire notaires sante medical medicale pharma dentaire officine optique
+web net online info infos services service groupe group holding sas sarl team pro pros
+management consulting consultants partner partners associes associe office cabinet etude
+""".split())
+NOMS_COURANTS = frozenset("""
+martin bernard thomas petit robert richard durand dubois moreau laurent simon michel lefebvre
+leroy roux david bertrand morel fournier girard bonnet dupont lambert fontaine rousseau vincent
+muller lefevre faure andre mercier blanc guerin boyer garnier chevalier francois legrand gauthier
+garcia perrin robin clement morin nicolas henry roussel mathieu gautier masson marchand duval
+denis dumont marie lemaire noel meyer dufour meunier brun blanchard giraud joly riviere lucas
+brunet gaillard barbier arnaud martinez gerard roche renard schmitt roy leroux colin vidal caron
+picard roger fabre aubert lemoine renaud dumas lacroix olivier philippe bourgeois pierre benoit
+rey leclerc payet rolland leclercq guillaume lecomte lopez jean dupuy guillot hubert berger
+carpentier sanchez dupuis moulin louis deschamps huet vasseur perez boucher fleury royer klein
+jacquet adam paris poirier marty aubry guyot carre charles renault charpentier menard maillard
+baron bertin bailly herve schneider fernandez collet leger bouvier julien prevost millet perrot
+daniel cousin germain breton besson langlois remy pelletier leveque perrier leblanc barre lebrun
+marchal weber mallet hamon boulanger jacob monnier michaud rodriguez guichard gillet etienne
+grondin poulain tessier chevallier collin chauvin bouvet gay lemaitre benard marechal humbert
+reynaud antoine hoarau perret barthelemy cordier pichon lejeune gilbert lamy delaunay pasquier
+carlier laporte nguyen tran pham hoang huynh phan dang bui ngo duong dos santos silva ferreira
+pereira martins rodrigues oliveira costa gomes alves lopes gonzalez hernandez cohen levy
+""".split())
+PRENOMS_COURANTS = frozenset("""
+jean pierre michel philippe alain nicolas christophe patrick christian daniel frederic laurent
+eric stephane olivier david sebastien julien thierry pascal francois bernard jacques vincent
+dominique thomas gilles didier antoine marc alexandre guillaume maxime romain jerome bruno
+serge claude andre rene paul louis henri yves gerard marie nathalie isabelle sylvie catherine
+sophie christine valerie sandrine francoise veronique celine stephanie anne laurence martine
+monique nicole caroline julie aurelie emilie camille claire helene elodie audrey sarah laura
+pauline charlotte lucie manon emma alice chloe florence agnes brigitte corinne patricia
+virginie delphine karine annie josiane jacqueline denise genevieve elisabeth elizabeth
+jeanne cecile beatrice mathilde marion juliette anais morgane benoit cedric damien fabrice
+franck herve jeremy jonathan kevin ludovic mathieu matthieu mickael raphael remi samuel simon
+fabien arnaud adrien hugo lucas leo jules arthur gabriel louise lea ines
+""".split())
+
+
+def mots_forts(nom: str, communes=()) -> set[str]:
+    """Les mots du nom qui distinguent VRAIMENT ce cabinet : « TOULOUSE IMMOBILIER » → rien,
+    « ESPAGNO ET ASSOCIES » → {« espagno »}, « GILLES SOREL » → {« sorel »}."""
+    lieux = set(LIEUX)
+    for commune in communes or ():
+        lieux |= set(re.findall(r"[a-z0-9]+", simplifier(commune or "")))
+    return {m for m in mots_distinctifs(nom)
+            if len(m) >= 4 and not m.isdigit() and m not in lieux and m not in MOTS_COURANTS
+            and m not in NOMS_COURANTS and m not in PRENOMS_COURANTS}

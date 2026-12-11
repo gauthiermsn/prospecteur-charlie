@@ -94,6 +94,9 @@ def _motif_d_ecart(ligne) -> str | None:
     return None
 
 
+motif_d_ecart = _motif_d_ecart   # aussi appliqué à l'affichage des anciennes sélections
+
+
 def trier(connexion: sqlite3.Connection, recherche_id: int, metiers: list[str],
           afficher_refus: bool = False) -> Tri:
     """Les cabinets éligibles de la recherche, dans l'ordre, et le compte des écartés."""

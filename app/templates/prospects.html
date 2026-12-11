@@ -14,9 +14,13 @@
       {% if cabinets %}
       <h1 class="titre">{{ cabinets | length }} prospects{% if derniere %}, <em>autour de {{ derniere.ville }}.</em>{% endif %}</h1>
       <p class="sous-titre">Du plus proche au plus loin, les plus anciens d'abord. Vous contactez, vous notez le suivi.</p>
-      {% else %}
+      {% endif %}
+      {% if not cabinets %}
       <h1 class="titre">Aucun prospect <em>pour l'instant.</em></h1>
       <p class="sous-titre">Lancez une recherche : les premiers cabinets apparaissent ici en quelques minutes.</p>
+      {% endif %}
+      {% if caches %}
+      <p class="sous-titre">{{ caches.values() | sum }} cabinet{{ 's' if caches.values() | sum > 1 }} d'anciennes recherches caché{{ 's' if caches.values() | sum > 1 }} : {% for raison, n in caches.items() %}{{ raison }} ({{ n }}){{ ', ' if not loop.last }}{% endfor %}. Suivi et notes conservés.</p>
       {% endif %}
     </div>
     <div class="boutons">

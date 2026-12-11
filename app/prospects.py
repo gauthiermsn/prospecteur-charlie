@@ -8,17 +8,18 @@ le remette pas dans la liste.
 
 import re
 import sqlite3
+from collections import Counter
 from datetime import date, datetime, timedelta
 
 from app.cgp import LIBELLES_CIBLES
-from app.contexte import NON_PUBLIE, anciennete, effectif
+from app.contexte import NON_PUBLIE, cree_en, effectif
 from app.liens import liens_voir
 from app.personnes import personnes_du_cabinet
 from app.emails import reoon
 from app.emails.verification import fiabilite
 from app.lecture.coordonnees import DEVINEE, GENERALE, PUBLIEE
 from app.registre import metiers as M
-from app.selection import cle_de_tri
+from app.selection import cle_de_tri, motif_d_ecart
 
 SOURCE_SAISIE = "saisi par vous"
 CHAMPS_SAISIS = ("telephone", "email", "site")
@@ -52,17 +53,33 @@ def _rang_email(e) -> tuple:
 
 
 def contexte_court(date_creation: str | None, tranche: str | None, aujourdhui: date | None = None) -> str:
-    depuis = anciennete(date_creation, aujourdhui)
-    morceaux = [depuis.rsplit("(", 1)[1].rstrip(")") if depuis != NON_PUBLIE else "ancienneté non publiée"]
+    depuis = cree_en(date_creation)
+    morceaux = [depuis if depuis != NON_PUBLIE else "ancienneté non publiée"]
     eff = effectif(tranche, None)
     morceaux.append(eff if eff != NON_PUBLIE else "effectif non publié")
     return " · ".join(morceaux)
+
+
+def caches_par_les_regles(connexion: sqlite3.Connection) -> Counter:
+    """Cabinets d'anciennes sélections que les règles actuelles écartent (raison → nombre).
+    Ils restent en base (suivi et notes intacts) mais ne sont plus affichés."""
+    compte = Counter()
+    for l in connexion.execute(
+            """SELECT DISTINCT c.siren, c.nom, c.categorie, c.nature_juridique, c.tranche_effectif,
+                      c.categorie_entreprise
+               FROM selections s JOIN cabinets c ON c.siren = s.siren
+               WHERE c.siren NOT IN (SELECT siren FROM exclusions)"""):
+        motif = motif_d_ecart(l)
+        if motif:
+            compte[motif] += 1
+    return compte
 
 
 def liste(connexion: sqlite3.Connection, aujourdhui: date | None = None) -> list[dict]:
     """Tous les cabinets sélectionnés (toutes recherches), du plus proche au plus loin, les plus anciens d'abord."""
     lignes = connexion.execute(
         """SELECT c.siren, c.nom, c.categorie, c.date_creation, c.tranche_effectif, c.opposition_prospection,
+                  c.nature_juridique, c.categorie_entreprise,
                   MIN(rc.distance_km) AS distance_km,
                   (SELECT commune FROM etablissements e WHERE e.siren = c.siren AND e.siret = rc.siret) AS commune,
                   su.statut, su.date_rdv, t.statut AS statut_site, t.url AS url_site, l.statut AS statut_lecture
@@ -77,6 +94,8 @@ def liste(connexion: sqlite3.Connection, aujourdhui: date | None = None) -> list
     resultat = []
     for l in lignes:
         siren = l["siren"]
+        if motif_d_ecart(l):
+            continue   # sélectionné avant une correction des règles (ex. faux courtier) : caché, pas supprimé
         personnes = personnes_du_cabinet(connexion, siren)
         principal = next((p for p in personnes if p.decideur), personnes[0] if personnes else None)
         if principal:
@@ -89,7 +108,8 @@ def liste(connexion: sqlite3.Connection, aujourdhui: date | None = None) -> list
             nom_decideur, titre = "non publié", ""
         saisies = lire_saisies(connexion, siren)
         telephone = connexion.execute(
-            "SELECT numero FROM telephones WHERE siren = ? ORDER BY source = 'site' DESC, type = 'fixe' DESC LIMIT 1",
+            "SELECT numero FROM telephones WHERE siren = ? AND douteux IS NULL "
+            "ORDER BY source = 'site' DESC, type = 'fixe' DESC LIMIT 1",
             (siren,)).fetchone()
         emails = connexion.execute(
             "SELECT adresse, statut, verification FROM emails WHERE siren = ? "

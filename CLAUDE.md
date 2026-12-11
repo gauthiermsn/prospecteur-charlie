@@ -254,4 +254,19 @@ Annuaires officiels EN LIGNE (consigne en-ligne.md, 9 décembre 2026) : plus auc
 - Fichiers devenus inutiles, gardés en attendant la décision de Gauthier : app/officiel/gestion.py (ne fonctionne plus : importe importer(), retiré), styles .liste-sources de style.css, et officiel.sqlite déjà présent dans le dossier de données (plus lu).
 - Mesure réelle (un code postal, 59000, médecins + pharmacies + avocats) : 14 requêtes, 9 s ; 1 668 lignes santé, 42 officines, 460 avocats lues (en mémoire).
 - tests/test_officiel.py réécrit (faux service : filtres, pages, 429, panne).
-Prochaine étape : consigne corrections-toulouse-2.md (diagnostic et plan, puis accord de Gauthier).
+
+Corrections du 2e test de Toulouse (11 décembre 2026, plan docs/plans/corrections-toulouse-2.md, accord de Gauthier : a, b et c oui) :
+- app/sites/preuve.py : un site n'est « trouvé » qu'avec une PREUVE FORTE sur une même page (accueil, puis mentions légales et contact) : SIREN/SIRET du cabinet, OU mots forts du nom + code postal ou rue, OU mots forts + métier (pas pour un domaine deviné). Pages de parking refusées. Même règle pour OSM, Serper et domaine deviné (la ville seule ne suffit plus).
+- app/sites/filtres.py : mots_forts() (sans lieux, mots courants, noms et prénoms très répandus) ; parkings et hébergeurs (vosdomaines, sedo, ovh…), régions, sites publics (*.gouv.fr, mairie, métropole…) et domaines au nom d'une ville refusés.
+- Domaine deviné : aucun sans mot fort ; redirection vers un autre domaine refusée (sauf www. et https).
+- E-mails : seulement ceux du domaine du site, d'une messagerie grand public ou de l'ordre (notaires.fr, avocat.fr, mssante.fr) ; adresses d'exemple refusées.
+- Téléphones : colonne telephones.douteux. Un fixe d'une autre zone (01 à 05) que le cabinet est caché du tableau, visible sur la fiche avec « douteux ».
+- Décideurs : commissaires aux comptes, contrôleurs, liquidateurs, membres du conseil de surveillance exclus (metiers.est_role_de_controle) partout (fiche, tableau, autres sociétés, LinkedIn, confirmation par le registre).
+- Ancienneté : « créé en 1954 » (tableau, phrase, export) ; « (72 ans d'existence) » sur la fiche.
+- Anciennes sélections : les règles actuelles (faux courtiers…) s'appliquent à l'affichage ; cachés et comptés sur « Mes prospects », pas supprimés.
+- Annuaire Santé : entrepreneur individuel rattaché par nom de naissance OU d'usage + premier(s) prénom(s) ; s'il est absent de son code postal, lecture de TOUT son département (plage de codes postaux « __greater » / « __strictly_less », vérifiée le 11/12/2026) et rattachement si une seule personne correspond. Département de plus de 10 000 lignes : abandonné.
+- app/nettoyage.py + scripts/reverifier_sites.py (simulation par défaut, sur une copie ; --appliquer fait une sauvegarde datée). app/mesure.py + scripts/mesurer_base.py (taux par métier, sur une copie).
+- Simulation sur la base de Gauthier (11/12/2026) : 15 sites revérifiés, 12 retirés, 3 gardés. PAS ENCORE APPLIQUÉE (en attente de son accord).
+- Mesure Toulouse après nettoyage simulé : médecins rattachés 61/80 (8 avant). Détail dans docs/RAPPORT-VILLES.md.
+- tests/test_corrections_toulouse_2.py (42 tests, cas réels en données fictives).
+Prochaine étape : partie 6, tests réels dans 5 villes (Bordeaux 10, Lyon 5, Nantes 10, Angers 10, Vannes 20), bilan dans docs/RAPPORT-VILLES.md.

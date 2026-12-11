@@ -23,8 +23,9 @@ from urllib.robotparser import RobotFileParser
 import httpx
 
 from app.lecture.analyse import Lecture, analyser
-from app.lecture.coordonnees import GENERALE
+from app.lecture.coordonnees import GENERALE, telephone_douteux
 from app.lecture.personnes import liens_du_menu
+from app.registre.metiers import est_role_de_controle
 from app.lecture.texte import page_protegee
 from app.registre.client import USER_AGENT
 from app.sites.filtres import normaliser_domaine, raison_refus
@@ -153,14 +154,17 @@ def _enregistrer(connexion, cab, statut, url, pages, demandees, lecture: Lecture
             """INSERT INTO personnes (siren, prenom, nom, titre, decideur, rang, confirme_registre, source_url,
                extrait, lu_le) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?)""",
             (cab["siren"], p.prenom, p.nom, p.titre, p.rang, int(p.confirme_registre), p.source_url, p.extrait, lu_le))
+    codes_postaux = [r[0] for r in connexion.execute(
+        "SELECT code_postal FROM etablissements WHERE siren = ?", (cab["siren"],))]
     for numero, type_, source in lecture.telephones:
         # Publié sur le site : il remplace la même ligne venue d'OpenStreetMap.
         connexion.execute(
-            """INSERT INTO telephones (siren, numero, type, source_url, lu_le, source)
-               VALUES (?, ?, ?, ?, ?, 'site')
+            """INSERT INTO telephones (siren, numero, type, source_url, lu_le, source, douteux)
+               VALUES (?, ?, ?, ?, ?, 'site', ?)
                ON CONFLICT(siren, numero) DO UPDATE SET type = excluded.type,
-                   source_url = excluded.source_url, lu_le = excluded.lu_le, source = 'site'""",
-            (cab["siren"], numero, type_, source, lu_le))
+                   source_url = excluded.source_url, lu_le = excluded.lu_le, source = 'site',
+                   douteux = excluded.douteux""",
+            (cab["siren"], numero, type_, source, lu_le, telephone_douteux(numero, codes_postaux)))
     for e in lecture.emails:
         if e.statut != GENERALE and e.personne not in decideurs:
             continue  # adresse d'un salarié ou sans propriétaire : pas utile, pas gardée
@@ -226,7 +230,8 @@ async def lire_sites(connexion: sqlite3.Connection, recherche_id: int, *, parall
             if statut == LU:
                 debut_analyse = time.monotonic()
                 dirigeants = [(d["nom"], d["prenoms"]) for d in connexion.execute(
-                    "SELECT nom, prenoms FROM dirigeants WHERE siren = ? AND type = 'personne'", (cab["siren"],))]
+                    "SELECT nom, prenoms, qualite FROM dirigeants WHERE siren = ? AND type = 'personne'",
+                    (cab["siren"],)) if not est_role_de_controle(d["qualite"])]
                 lecture = analyser(pages, siren=cab["siren"], nom=cab["nom"], categorie=cab["categorie"],
                                    domaine=normaliser_domaine(cab["url"]), dirigeants=dirigeants,
                                    date_creation=cab["date_creation"], aujourdhui=aujourdhui)

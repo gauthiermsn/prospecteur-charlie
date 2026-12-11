@@ -6,6 +6,7 @@ inventer. Une information absente s'affiche « non publiée ».
 OpenStreetMap, moteur de recherche).
 """
 
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import date
@@ -41,9 +42,16 @@ def anciennete(valeur: str | None, aujourdhui: date | None = None) -> str:
         return NON_PUBLIE
     jour, aujourdhui = date.fromisoformat(publiee), aujourdhui or date.today()
     ans = aujourdhui.year - jour.year - ((aujourdhui.month, aujourdhui.day) < (jour.month, jour.day))
-    duree = "moins d'un an" if ans < 1 else f"{ans} an{'s' if ans > 1 else ''}"
+    # « 72 ans » seul se lisait comme l'âge d'une personne (2e test de Toulouse)
+    duree = "moins d'un an d'existence" if ans < 1 else f"{ans} an{'s' if ans > 1 else ''} d'existence"
     premier = "1er" if jour.day == 1 else str(jour.day)
     return f"créé le {premier} {MOIS[jour.month - 1]} {jour.year} ({duree})"
+
+
+def cree_en(valeur: str | None) -> str:
+    """Pour le tableau et l'export : « créé en 1954 », ou « non publiée »."""
+    publiee = date_creation_publiee(valeur)
+    return f"créé en {publiee[:4]}" if publiee else NON_PUBLIE
 
 
 def effectif(tranche: str | None, annee: str | None) -> str:
@@ -242,10 +250,14 @@ def fiche(connexion: sqlite3.Connection, siren: str, recherche_id: int | None = 
     resultat.dirigeants = [
         Element(" ".join(v for v in ((d["prenoms"] or "").split(" ")[0].title(), (d["nom"] or "").title()) if v)
                 or (d["denomination"] or ""), d["qualite"] or "", d["source"], d["lu_le"], c["source_url"])
-        for d in q("SELECT * FROM dirigeants WHERE siren = ? AND protege = 0 ORDER BY id")]
+        for d in q("SELECT * FROM dirigeants WHERE siren = ? AND protege = 0 ORDER BY id")
+        if not M.est_role_de_controle(d["qualite"])]
+    # Un numéro « douteux » (autre région que le cabinet) reste visible ici, en dernier, avec la mention.
     resultat.telephones = [
-        Element(t["numero"], t["type"], SOURCE_SITE if t["source"] == "site" else t["source"], t["lu_le"], t["source_url"])
-        for t in q("SELECT * FROM telephones WHERE siren = ? ORDER BY source = 'site' DESC, type, numero")]
+        Element(t["numero"], t["type"] + (f" · douteux : {t['douteux']}" if t["douteux"] else ""),
+                SOURCE_SITE if t["source"] == "site" else t["source"], t["lu_le"], t["source_url"])
+        for t in q("SELECT * FROM telephones WHERE siren = ? "
+                   "ORDER BY douteux IS NOT NULL, source = 'site' DESC, type, numero")]
     resultat.emails = [
         Element(e["adresse"],
                 fiabilite(e["statut"], e["verification"])
@@ -312,14 +324,12 @@ def _distance(km: float | None) -> str:
 def phrase_contexte(*, categorie: str, date_creation: str | None, tranche: str | None,
                     distance_km: float | None, personnes: list, finances: list[tuple[str, int]],
                     specialites: list[str], site_lu: bool, aujourdhui: date | None = None) -> str:
-    """« Cabinet d'avocats créé en 1981 (45 ans), 1 ou 2 salariés, à 1 km. Dirigé par … »"""
+    """« Cabinet d'avocats créé en 1981, 1 ou 2 salariés, à 1 km. Dirigé par … »"""
     aujourdhui = aujourdhui or date.today()
     morceaux = []
     publiee = date_creation_publiee(date_creation)
     if publiee:
-        jour = date.fromisoformat(publiee)
-        ans = aujourdhui.year - jour.year - ((aujourdhui.month, aujourdhui.day) < (jour.month, jour.day))
-        creation = f"créé en {jour.year} ({'moins d’un an' if ans < 1 else f'{ans} an' + ('s' if ans > 1 else '')})"
+        creation = f"créé en {publiee[:4]}"
     else:
         creation = "date de création non publiée"
     libelle = M.TRANCHES.get(tranche or "")
@@ -358,13 +368,11 @@ def phrase_contexte(*, categorie: str, date_creation: str | None, tranche: str |
 
 
 def resume_court(f: Fiche) -> str:
-    """Pour le tableau : « 28 ans · 10 à 19 salariés »."""
+    """Pour le tableau : « créé en 1998 · 10 à 19 salariés »."""
     depuis = f.valeur("Depuis")
     morceaux = []
-    if depuis != NON_PUBLIE and "(" in depuis:
-        morceaux.append(depuis.rsplit("(", 1)[1].rstrip(")"))
-    else:
-        morceaux.append("ancienneté non publiée")
+    annee = re.search(r"\b(\d{4})\b", depuis) if depuis != NON_PUBLIE else None
+    morceaux.append(f"créé en {annee.group(1)}" if annee else "ancienneté non publiée")
     eff = f.valeur("Effectif")
     morceaux.append(eff.split(" (")[0] if eff != NON_PUBLIE else "effectif non publié")
     return " · ".join(morceaux)
