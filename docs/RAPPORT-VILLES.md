@@ -177,3 +177,31 @@ mot commun était un nom de commune, et le code postal sur la page était celui 
 le nom est désormais contre-vérifiée sur les mentions légales : le SIREN ou SIRET d'une autre société y
 annule tout (les numéros de l'hébergeur et de l'agence web ne comptent pas). Rejoué sur les 5 vrais sites :
 4 gardés, celui-là écarté.
+
+## 2e passage, avec toutes les corrections (11/12/2026)
+
+### Bordeaux 10 km
+
+14,8 min. Nouveau tirage de 20 cabinets (autre graine que le 1er contrôle).
+
+| Métier | Cabinets | Téléphone | E-mail | Site sûr | Décideur | Annuaire officiel |
+|---|---:|---:|---:|---:|---:|---:|
+| notaire | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 17 (100 %) | - |
+| avocat | 17 | 2 (12 %) | 1 (6 %) | 2 (12 %) | 17 (100 %) | 17 (100 %) |
+| expert-comptable | 17 | 2 (12 %) | 1 (6 %) | 2 (12 %) | 17 (100 %) | - |
+| agent immobilier | 17 | 1 (6 %) | 1 (6 %) | 1 (6 %) | 16 (94 %) | - |
+| courtier | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 13 (76 %) | - |
+| médecin | 17 | 8 (47 %) | 0 (0 %) | 0 (0 %) | 14 (82 %) | 11 (65 %) |
+| dentiste | 16 | 2 (12 %) | 1 (6 %) | 1 (6 %) | 15 (94 %) | 12 (75 %) |
+| pharmacie | 16 | 12 (75 %) | 0 (0 %) | 0 (0 %) | 16 (100 %) | 13 (81 %) |
+| ingénierie | 16 | 1 (6 %) | 2 (12 %) | 2 (12 %) | 12 (75 %) | - |
+| **Total** | 150 | 28 (19 %) | 6 (4 %) | 8 (5 %) | 137 (91 %) | 53 |
+
+Contrôle : 7 sites (3 par le SIREN, 4 par le nom avec le code postal ou la rue ; l'adresse exacte vérifiée
+à chaque fois), leurs téléphones et e-mails, 2 décideurs, 13 téléphones de l'Annuaire Santé : **aucune
+information fausse.**
+Remarque : une pharmacienne entrepreneuse individuelle inscrite au registre à Bordeaux est titulaire d'une
+officine dans une autre commune du département ; le téléphone affiché est celui de cette officine (juste
+pour la joindre, mais l'adresse du registre n'est plus la bonne).
+
+Lyon, Nantes, Angers et Vannes : 2e passage interrompu (mémoire de l'ordinateur presque pleine), à relancer.
