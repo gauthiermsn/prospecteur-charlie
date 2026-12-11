@@ -36,3 +36,95 @@ Le faux courtier (bourse et change) d'une ancienne sélection est caché (et com
 
 **Limites** : ce test était sans clé Serper et avec OpenStreetMap surchargé, d'où très peu de sites.
 Les téléphones viennent surtout de l'Annuaire Santé (44 cabinets sur 47).
+
+## Partie 6 : tests réels du 11/12/2026 (lecture seule, base temporaire effacée)
+
+Conditions communes : les 9 métiers, 150 cabinets retenus, **sans clé Serper ni Reoon** (aucun crédit
+utilisé), OpenStreetMap surchargé pendant tous les tests (aucun site par cette voie). Les sites viennent donc
+tous des noms de domaine devinés puis prouvés. Contrôle : 20 cabinets tirés au hasard parmi ceux qui ont un
+site, un e-mail, un téléphone ou un décideur lu sur le site ; chaque information relue à sa source (page du
+site, ou ligne de l'Annuaire Santé portant ce numéro).
+
+Limites des services respectées : registre 6 requêtes/s (reprise après 429), API tabulaire 8 requêtes/s,
+1 à 2 s entre deux pages d'un même site, robots.txt respecté.
+
+### Bordeaux 10 km
+
+11 381 cabinets au registre ; 15,1 min. Requêtes : registre 1 103, API tabulaire 44, Overpass 12,
+sites 575 (461 sites essayés). Département 33 : plus de 10 000 médecins, recherche départementale abandonnée.
+
+| Métier | Cabinets | Téléphone | E-mail | Site sûr | Décideur | Annuaire officiel |
+|---|---:|---:|---:|---:|---:|---:|
+| notaire | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 17 (100 %) | - |
+| avocat | 17 | 2 (12 %) | 1 (6 %) | 2 (12 %) | 17 (100 %) | 17 (100 %) |
+| expert-comptable | 17 | 2 (12 %) | 1 (6 %) | 2 (12 %) | 17 (100 %) | - |
+| agent immobilier | 17 | 1 (6 %) | 1 (6 %) | 1 (6 %) | 16 (94 %) | - |
+| courtier | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 13 (76 %) | - |
+| médecin | 17 | 8 (47 %) | 0 (0 %) | 0 (0 %) | 14 (82 %) | 11 (65 %) |
+| dentiste | 16 | 3 (19 %) | 1 (6 %) | 1 (6 %) | 15 (94 %) | 12 (75 %) |
+| pharmacie | 16 | 12 (75 %) | 0 (0 %) | 0 (0 %) | 16 (100 %) | 13 (81 %) |
+| ingénierie | 16 | 1 (6 %) | 2 (12 %) | 2 (12 %) | 12 (75 %) | - |
+| **Total** | 150 | 29 (19 %) | 6 (4 %) | 8 (5 %) | 137 (91 %) | 53 |
+
+Contrôle : 3 sites (2 prouvés par le nom et le code postal, 1 par le SIREN), leurs téléphones et e-mails :
+justes. **Faux trouvés et corrigés** :
+- un dentiste relié à sa ligne de salarié d'un centre de santé (le téléphone était celui du centre) →
+  plus de lien par le nom avec un professionnel salarié ;
+- une élève avocate affichée comme décideur → élèves, étudiants, stagiaires et remplaçants jamais décideurs.
+Vérifiés justes : une officine reliée par son numéro FINESS (enseigne différente), une pharmacienne titulaire
+d'une officine voisine (lien par le département).
+
+### Lyon 5 km
+
+13 328 cabinets au registre ; 16,7 min. Requêtes : registre 1 329, API tabulaire 59, Overpass 12,
+sites 558 (468 sites essayés). Département 69 : plus de 10 000 médecins, recherche départementale abandonnée.
+
+| Métier | Cabinets | Téléphone | E-mail | Site sûr | Décideur | Annuaire officiel |
+|---|---:|---:|---:|---:|---:|---:|
+| notaire | 17 | 2 (12 %) | 2 (12 %) | 2 (12 %) | 17 (100 %) | - |
+| avocat | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 17 (100 %) | 15 (88 %) |
+| expert-comptable | 17 | 2 (12 %) | 1 (6 %) | 2 (12 %) | 17 (100 %) | - |
+| agent immobilier | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 13 (76 %) | - |
+| courtier | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 14 (82 %) | - |
+| médecin | 17 | 5 (29 %) | 0 (0 %) | 0 (0 %) | 17 (100 %) | 7 (41 %) |
+| dentiste | 16 | 1 (6 %) | 0 (0 %) | 0 (0 %) | 16 (100 %) | 10 (62 %) |
+| pharmacie | 16 | 10 (62 %) | 0 (0 %) | 0 (0 %) | 14 (88 %) | 9 (56 %) |
+| ingénierie | 16 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 15 (94 %) | - |
+| **Total** | 150 | 20 (13 %) | 3 (2 %) | 4 (3 %) | 140 (93 %) | 41 |
+
+Contrôle : 4 sites prouvés (3 par le nom et le code postal, 1 par le SIREN), 15 téléphones de l'Annuaire
+Santé retrouvés sur la bonne ligne. **Faux trouvés et corrigés** :
+- une étude de notaires avait pour décideur son fondateur installé en 1959 → fondateur cité avec une année
+  de plus de 45 ans écarté ;
+- une adresse devinée à partir d'un format mal lu (initiale + nom composé) → adresse devinée seulement si
+  le format est confirmé par l'adresse d'une personne nommée du site.
+
+### Nantes 10 km
+
+7 195 cabinets au registre ; 17,6 min. Requêtes : registre 819, API tabulaire 65, Overpass 12,
+sites 527 (401 sites essayés).
+
+| Métier | Cabinets | Téléphone | E-mail | Site sûr | Décideur | Annuaire officiel |
+|---|---:|---:|---:|---:|---:|---:|
+| notaire | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 17 (100 %) | - |
+| avocat | 17 | 3 (18 %) | 2 (12 %) | 3 (18 %) | 16 (94 %) | 11 (65 %) |
+| expert-comptable | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 17 (100 %) | - |
+| agent immobilier | 17 | 1 (6 %) | 0 (0 %) | 1 (6 %) | 11 (65 %) | - |
+| courtier | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 15 (88 %) | - |
+| médecin | 17 | 3 (18 %) | 0 (0 %) | 0 (0 %) | 17 (100 %) | 14 (82 %) |
+| dentiste | 16 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 16 (100 %) | 14 (88 %) |
+| pharmacie | 16 | 16 (100 %) | 1 (6 %) | 2 (12 %) | 16 (100 %) | 16 (100 %) |
+| ingénierie | 16 | 2 (12 %) | 2 (12 %) | 3 (19 %) | 13 (81 %) | - |
+| **Total** | 150 | 25 (17 %) | 5 (3 %) | 9 (6 %) | 138 (92 %) | 55 |
+
+Contrôle : 6 sites prouvés, téléphones de l'Annuaire Santé justes (dont un médecin hospitalier dont le
+cabinet privé porte, dans l'Annuaire, le standard de l'hôpital : conforme à la source). **Faux trouvés et
+corrigés** :
+- un fax compté comme téléphone (« Fax » écrit dans le texte du lien) → un numéro présenté une fois comme
+  fax est ignoré partout ;
+- deux « décideurs » qui n'en étaient pas : une adresse (« 2 Av. du Président… ») et une phrase de service
+  (« … réalise des tests angine ») → une adresse ou une phrase n'est jamais un titre ;
+- numéros de l'agence web et de l'hébergeur dans les mentions légales (déjà cachés comme « douteux », autre
+  région) → ignorés dès la lecture, même s'ils sont de la même région.
+Remarque : une agence immobilière à plusieurs agences affiche les numéros de toutes ses agences (publiés sur
+son site, pas faux, mais pas tous ceux de l'agence de la zone).
