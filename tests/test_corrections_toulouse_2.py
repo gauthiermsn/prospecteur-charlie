@@ -81,7 +81,8 @@ CABINET = Identite("900000301", "SCP ESPAGNOLA ET ASSOCIES", "notaire", sirets=(
 @pytest.mark.parametrize("texte, exigeant, attendu", [
     ("Mentions légales — RCS Toulouse 900 000 301", True, "SIREN"),
     ("SIRET : 900 000 301 00011", True, "SIREN"),
-    ("Étude Espagnola, 31000 Toulouse", True, "code postal"),
+    ("Étude Espagnola, 31000 Toulouse", False, "code postal"),
+    ("Étude Espagnola, 31000 Toulouse", True, None),            # domaine deviné : le code postal seul ne suffit pas
     ("Étude Espagnola — 10, pl. Alfonse-Jourdaine", True, "rue"),
     ("Office notarial Espagnola, notaires", False, "métier"),
     ("Office notarial Espagnola, notaires", True, None),       # domaine deviné : le métier ne suffit pas
@@ -125,7 +126,7 @@ def test_redirection_vers_un_autre_domaine_refusee_pour_un_domaine_devine():
     assert v.statut == REFUSE and "autre domaine" in v.raison
     # www. et https : même site, accepté
     pages = {("espagnola.test", "/"): httpx.Response(301, headers={"Location": "https://www.espagnola.test/"}),
-             ("www.espagnola.test", "/"): html("Étude Espagnola, 31000 Toulouse")}
+             ("www.espagnola.test", "/"): html("Étude Espagnola, RCS 900 000 301")}
     assert _verifier(pages, "http://espagnola.test/", exigeant=True).statut == TROUVE
 
 
@@ -514,3 +515,27 @@ def test_site_d_une_autre_societe_douteux():
         "Editeur du site : AGENCE EXEMPLE SARL, immatriculée au RCS sous le n° 900 000 397 00035")
     v = _verifier(pages, "https://espagnola.test/")
     assert v.statut == TROUVE and "SIREN" in v.raison
+
+
+def test_domaine_devine_d_un_repreneur_refuse():
+    """Mesure du 11/12/2026 : le domaine au nom d'une ancienne société appartient à son repreneur
+    (même commune, autre rue, pas de SIREN). Le nom + le code postal ne prouvent plus un domaine deviné."""
+    repreneur = html("<h1>Espagnola</h1><p>Exemple Reprise SAS, 5 avenue Autre, 31000 Toulouse</p>")
+    assert _verifier({("espagnola.test", "/"): repreneur}, "https://espagnola.test/", exigeant=True).statut == DOUTEUX
+    # trouvé par OSM ou par un moteur (pas deviné) : le code postal reste une preuve
+    assert _verifier({("espagnola.test", "/"): repreneur}, "https://espagnola.test/").statut == TROUVE
+    # la rue du cabinet : prouvé, même deviné
+    vrai = html("<h1>Étude Espagnola</h1><p>10 place Alfonse Jourdaine, 31000 Toulouse</p>")
+    assert _verifier({("espagnola.test", "/"): vrai}, "https://espagnola.test/", exigeant=True).statut == TROUVE
+
+
+def test_telephone_osm_seulement_si_le_lieu_est_sur():
+    """Mesure du 11/12/2026 : « nom proche à 1,5 km » donnait des numéros faux (un médecin pour une
+    SCP d'avocats). Sans site prouvé, tous les mots forts du nom et moins de 300 m sont exigés."""
+    from app.sites.osm import LieuOSM, lieu_sur
+    def lieu(nom, lat=43.6, lon=1.44):
+        return LieuOSM(nom=nom, url=None, latitude=lat, longitude=lon, osm_id="node/1", telephone="05 61 00 00 01")
+    assert lieu_sur("SCP ESPAGNOLA ET ASSOCIES", ("TOULOUSE",), 43.6, 1.44, lieu("Étude Espagnola"))
+    assert not lieu_sur("SCP ESPAGNOLA ET ASSOCIES", ("TOULOUSE",), 43.6, 1.44, lieu("Dr Espagnolo"))
+    assert not lieu_sur("SCP ESPAGNOLA ET ASSOCIES", ("TOULOUSE",), 43.6, 1.44, lieu("Étude Espagnola", lat=43.61))  # 1,1 km
+    assert not lieu_sur("TOULOUSE IMMOBILIER", ("TOULOUSE",), 43.6, 1.44, lieu("Toulouse Immobilier"))  # aucun mot fort

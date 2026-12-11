@@ -107,8 +107,9 @@ PAGES_DEVINEES = {
     ("durandal.fr", "/"): html("<h1>Plomberie Martin</h1><p>Exempleville</p>"),   # la ville seule : non
     # nom + métier ne suffit pas pour un domaine deviné…
     ("etude-durandal.fr", "/"): html("<h1>Étude Durandal, notaires</h1><a href='/mentions-legales'>Mentions légales</a>"),
-    # … mais le nom et le code postal du cabinet sur ses mentions légales, oui
-    ("etude-durandal.fr", "/mentions-legales"): html("<p>Étude Durandal, adresse 99000 Exempleville</p>"),
+    # … mais le SIREN du cabinet sur ses mentions légales, oui (le code postal seul ne suffit plus
+    # pour un domaine deviné depuis le 11/12/2026 : il faut le SIREN ou la rue)
+    ("etude-durandal.fr", "/mentions-legales"): html("<p>Étude Durandal, 99000 Exempleville, RCS 900 000 703</p>"),
     ("durando.fr", "/"): html("<h1>Bienvenue</h1><p>Exempleville</p>"),
 }
 
@@ -126,7 +127,7 @@ def test_osm_telephone_et_domaine_devine(base):
     sites = {s["siren"]: dict(s) for s in base.execute("SELECT * FROM sites")}
     assert sites["900000703"]["statut"] == "trouvé" and sites["900000703"]["source"] == SOURCE_DEVINE
     assert sites["900000703"]["url"] == "https://etude-durandal.fr/"
-    assert "code postal" in sites["900000703"]["raison"] and "mentions-legales" in sites["900000703"]["raison"]
+    assert "SIREN" in sites["900000703"]["raison"] and "mentions-legales" in sites["900000703"]["raison"]
     assert sites["900000704"]["statut"] == "non trouvé"    # la ville seule ne suffit pas
     assert "nom de domaine deviné" in sites["900000704"]["raison"]
     assert bilan.categories["notaire"].devines == 1

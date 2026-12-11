@@ -163,15 +163,20 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
             essayes = set()
 
             lieu = osm.rapprocher(cab["nom"], cab["latitude"], cab["longitude"], lieux)
-            if lieu and _telephone_osm(connexion, cab["siren"], lieu):
-                bilan.telephones_osm += 1
+            site_osm_prouve = False
             if lieu and lieu.url:
                 essayes.add(normaliser_domaine(lieu.url))
                 verdict = await verifier(client_web, politesse, lieu.url, identite)
-                if verdict.statut == TROUVE:
-                    return TROUVE, verdict.url, SOURCE_OSM, verdict.raison
+                site_osm_prouve = verdict.statut == TROUVE
                 if verdict.statut == DOUTEUX:
                     douteux = (verdict.url, SOURCE_OSM, verdict.raison)
+            # Téléphone OSM : seulement si le lieu est sûrement le cabinet (site prouvé, ou nom + 300 m)
+            if lieu and (site_osm_prouve or osm.lieu_sur(cab["nom"], identite.communes, cab["latitude"],
+                                                          cab["longitude"], lieu)):
+                if _telephone_osm(connexion, cab["siren"], lieu):
+                    bilan.telephones_osm += 1
+            if site_osm_prouve:
+                return TROUVE, verdict.url, SOURCE_OSM, verdict.raison
 
             if etat_serper["cle"]:
                 try:
@@ -261,13 +266,16 @@ async def reessayer_osm(connexion: sqlite3.Connection, recherche_id: int, *,
             lieu = osm.rapprocher(cab["nom"], cab["latitude"], cab["longitude"], lieux)
             if not lieu:
                 return
-            if _telephone_osm(connexion, cab["siren"], lieu):
+            identite = identite_de(connexion, cab["siren"])
+            verdict = None
+            if lieu.url:
+                async with limite:
+                    verdict = await verifier(client_web, politesse, lieu.url, identite)
+            prouve = verdict is not None and verdict.statut == TROUVE
+            if (prouve or osm.lieu_sur(cab["nom"], identite.communes, cab["latitude"], cab["longitude"], lieu)) \
+                    and _telephone_osm(connexion, cab["siren"], lieu):
                 bilan.telephones += 1
-            if not lieu.url:
-                return
-            async with limite:
-                verdict = await verifier(client_web, politesse, lieu.url, identite_de(connexion, cab["siren"]))
-            if verdict.statut == TROUVE:
+            if prouve:
                 connexion.execute("DELETE FROM sites WHERE siren = ?", (cab["siren"],))
                 _enregistrer(connexion, cab["siren"], TROUVE, verdict.url, SOURCE_OSM,
                              verdict.raison + " (second essai OpenStreetMap)")

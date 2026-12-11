@@ -141,7 +141,9 @@ def chercher_preuve(identite: Identite, pages: list[tuple[str, str]], *, exigean
         if not identite.forts or not all(f" {m} " in t for m in identite.forts):
             continue
         nom = ", ".join(sorted(identite.forts))
-        if any(re.search(rf"(?<!\d){cp}(?!\d)", t) for cp in identite.codes_postaux):
+        # Domaine deviné (exigeant) : le code postal seul ne suffit pas, il faut la rue (mesure du
+        # 11/12/2026 : le domaine d'une ancienne société appartenait à son repreneur, même commune).
+        if not exigeant and any(re.search(rf"(?<!\d){cp}(?!\d)", t) for cp in identite.codes_postaux):
             return f"nom ({nom}) et code postal du cabinet sur la même page ({url})"
         if any(re.search(r, t) for r in rues):
             return f"nom ({nom}) et rue du cabinet sur la même page ({url})"

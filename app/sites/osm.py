@@ -19,7 +19,10 @@ import httpx
 from app.registre.client import USER_AGENT, delai_retry_after
 from app.registre.entreprises import distance_km
 from app.lecture.coordonnees import normaliser_numero
-from app.sites.filtres import normaliser_url, raison_refus, similarite_noms
+import re
+
+from app.registre.geocodage import simplifier
+from app.sites.filtres import mots_forts, normaliser_url, raison_refus, similarite_noms
 
 MIROIRS = (
     "https://overpass-api.de/api/interpreter",
@@ -34,6 +37,7 @@ ATTENTE = 5.0       # secondes avant le 2e essai, puis doublées à chaque essai
 # Rapprochement : nom assez proche ET point assez près de l'établissement
 SIMILARITE_MIN = 0.5
 DISTANCE_MAX_KM = 1.5
+DISTANCE_SURE_KM = 0.3  # téléphone d'un lieu sans site prouvé : à moins de 300 m
 
 
 class OverpassIndisponible(RuntimeError):
@@ -142,6 +146,18 @@ def lire_json(reponse: httpx.Response) -> dict | None:
     if "error" in str(donnees.get("remark", "")).lower():
         return None
     return donnees
+
+
+def lieu_sur(nom: str, communes, lat: float, lon: float, lieu: LieuOSM) -> bool:
+    """Le lieu est-il SÛREMENT le cabinet ? Tous les mots forts du nom du cabinet sont dans le
+    nom du lieu, et le lieu est à moins de 300 m. Exigé pour garder son téléphone quand son
+    site n'est pas prouvé (mesure du 11/12/2026 : le rapprochement « nom proche à 1,5 km »
+    donnait des numéros faux, un médecin pour une SCP d'avocats…)."""
+    forts = mots_forts(nom, communes)
+    if not forts:
+        return False
+    mots = set(re.findall(r"[a-z0-9]+", simplifier(lieu.nom or "")))
+    return forts <= mots and distance_km(lat, lon, lieu.latitude, lieu.longitude) <= DISTANCE_SURE_KM
 
 
 def rapprocher(nom: str, lat: float, lon: float, lieux: list[LieuOSM]) -> LieuOSM | None:
