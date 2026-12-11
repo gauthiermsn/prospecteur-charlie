@@ -188,7 +188,7 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
                     douteux = (verdict.url, SOURCE_OSM, verdict.raison)
             # Téléphone OSM : seulement si le lieu est sûrement le cabinet (site prouvé, ou nom + 300 m)
             if lieu and (site_osm_prouve or osm.lieu_sur(cab["nom"], identite.communes, cab["latitude"],
-                                                          cab["longitude"], lieu)):
+                                                          cab["longitude"], lieu, cab["categorie"])):
                 if _telephone_osm(connexion, cab["siren"], lieu):
                     bilan.telephones_osm += 1
             if site_osm_prouve:
@@ -262,7 +262,7 @@ async def reessayer_osm(connexion: sqlite3.Connection, recherche_id: int, *,
     recherche = connexion.execute(
         "SELECT latitude, longitude, rayon_km, ville FROM recherches WHERE id = ?", (recherche_id,)).fetchone()
     cabinets = connexion.execute(
-        """SELECT c.siren, c.nom, e.latitude, e.longitude, e.commune
+        """SELECT c.siren, c.nom, c.categorie, e.latitude, e.longitude, e.commune
            FROM selections s JOIN cabinets c ON c.siren = s.siren
            JOIN etablissements e ON e.siren = c.siren
            LEFT JOIN sites si ON si.siren = c.siren
@@ -293,7 +293,8 @@ async def reessayer_osm(connexion: sqlite3.Connection, recherche_id: int, *,
                 async with limite:
                     verdict = await verifier(client_web, politesse, lieu.url, identite)
             prouve = verdict is not None and verdict.statut == TROUVE
-            if (prouve or osm.lieu_sur(cab["nom"], identite.communes, cab["latitude"], cab["longitude"], lieu)) \
+            if (prouve or osm.lieu_sur(cab["nom"], identite.communes, cab["latitude"], cab["longitude"], lieu,
+                                         cab["categorie"])) \
                     and _telephone_osm(connexion, cab["siren"], lieu):
                 bilan.telephones += 1
             if prouve:

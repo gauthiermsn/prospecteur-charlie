@@ -539,3 +539,21 @@ def test_telephone_osm_seulement_si_le_lieu_est_sur():
     assert not lieu_sur("SCP ESPAGNOLA ET ASSOCIES", ("TOULOUSE",), 43.6, 1.44, lieu("Dr Espagnolo"))
     assert not lieu_sur("SCP ESPAGNOLA ET ASSOCIES", ("TOULOUSE",), 43.6, 1.44, lieu("Étude Espagnola", lat=43.61))  # 1,1 km
     assert not lieu_sur("TOULOUSE IMMOBILIER", ("TOULOUSE",), 43.6, 1.44, lieu("Toulouse Immobilier"))  # aucun mot fort
+
+
+def test_telephone_osm_lieu_d_un_autre_cabinet():
+    """Contrôle des mesures du 11/12/2026 : deux téléphones OSM faux.
+    Bordeaux : une pharmacie « d'Albret » avait le numéro du cabinet DENTAIRE « d'Albret » voisin.
+    Toulouse : « Pharmacie Dispan » avait le numéro de « Pharmacie Dispan Puig », autre officine."""
+    from app.sites.osm import LieuOSM, lieu_sur
+    def lieu(nom, genre=None):
+        return LieuOSM(nom=nom, url=None, latitude=43.6, longitude=1.44, osm_id="node/1",
+                       telephone="05 61 00 00 01", genre=genre)
+    # type d'un autre métier : jamais
+    assert not lieu_sur("PHARMACIE D' ZORVALE", (), 43.6, 1.44, lieu("Cabinet dentaire Zorvale", "dentist"), "pharmacie")
+    assert lieu_sur("PHARMACIE D' ZORVALE", (), 43.6, 1.44, lieu("Pharmacie Zorvale", "pharmacy"), "pharmacie")
+    assert lieu_sur("PHARMACIE ZORVALE", (), 43.6, 1.44, lieu("Pharmacie Zorvale", "yes"), "pharmacie")  # type général
+    # le lieu porte un nom de plus que le cabinet : un autre cabinet
+    assert not lieu_sur("PHARMACIE ZORVALE", (), 43.6, 1.44, lieu("Pharmacie Zorvale Quintavo", "pharmacy"), "pharmacie")
+    assert lieu_sur("MARIE ZORVALE-QUINTAVO (QUINTAVO)", (), 43.6, 1.44,
+                    lieu("Pharmacie Zorvale Quintavo", "pharmacy"), "pharmacie")

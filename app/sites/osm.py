@@ -72,6 +72,7 @@ class LieuOSM:
     longitude: float
     osm_id: str              # « node/123 »
     telephone: str | None = None   # « 03 20 00 00 00 »
+    genre: str | None = None       # type OSM : pharmacy, dentist, notary, estate_agent…
 
     @property
     def lien(self) -> str:
@@ -112,7 +113,8 @@ def lire_elements(donnees: dict) -> list[LieuOSM]:
         if not url and not telephone:
             continue
         vus.add(osm_id)
-        lieux.append(LieuOSM(tags["name"], url, float(lat), float(lon), osm_id, telephone))
+        genre = tags.get("amenity") or tags.get("shop") or tags.get("office") or tags.get("healthcare")
+        lieux.append(LieuOSM(tags["name"], url, float(lat), float(lon), osm_id, telephone, genre))
     return lieux
 
 
@@ -160,16 +162,49 @@ def lire_json(reponse: httpx.Response) -> dict | None:
     return donnees
 
 
-def lieu_sur(nom: str, communes, lat: float, lon: float, lieu: LieuOSM) -> bool:
-    """Le lieu est-il SÛREMENT le cabinet ? Tous les mots forts du nom du cabinet sont dans le
-    nom du lieu, et le lieu est à moins de 300 m. Exigé pour garder son téléphone quand son
-    site n'est pas prouvé (mesure du 11/12/2026 : le rapprochement « nom proche à 1,5 km »
-    donnait des numéros faux, un médecin pour une SCP d'avocats…)."""
+# Types OSM propres à chaque métier : un lieu d'un AUTRE métier n'est jamais le cabinet
+# (contrôle de Bordeaux, 11/12/2026 : une pharmacie avait reçu le numéro d'un cabinet dentaire voisin
+# portant le même nom de rue). Un type absent ou général (company, yes…) ne décide rien.
+GENRES = {
+    "pharmacie": {"pharmacy", "chemist"},
+    "dentiste": {"dentist"},
+    "médecin": {"doctors", "doctor", "clinic", "physician"},
+    "notaire": {"notary"},
+    "avocat": {"lawyer"},
+    "expert-comptable": {"accountant", "tax_advisor"},
+    "agent immobilier": {"estate_agent"},
+    "courtier": {"financial", "financial_advisor", "insurance"},
+    "ingénierie": {"engineer", "architect"},
+}
+_TOUS_LES_GENRES = set().union(*GENRES.values())
+
+
+def genre_compatible(categorie: str | None, genre: str | None) -> bool:
+    if not categorie or not genre or genre not in _TOUS_LES_GENRES:
+        return True
+    return genre in GENRES.get(categorie, set())
+
+
+def _mots(texte: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", simplifier(texte or "")))
+
+
+def lieu_sur(nom: str, communes, lat: float, lon: float, lieu: LieuOSM, categorie: str | None = None) -> bool:
+    """Le lieu est-il SÛREMENT le cabinet ? Exigé pour garder son téléphone quand son site n'est pas
+    prouvé (mesure du 11/12/2026 : « nom proche à 1,5 km » donnait des numéros faux).
+    - tous les mots forts du nom du cabinet sont dans le nom du lieu, ET tous les mots forts du nom
+      du lieu sont dans celui du cabinet (contrôle de Toulouse : « Pharmacie Dispan Puig » n'est pas
+      « Pharmacie Dispan », autre officine, autre pharmacien) ;
+    - le lieu est à moins de 300 m ;
+    - son type OSM n'est pas celui d'un autre métier."""
     forts = mots_forts(nom, communes)
-    if not forts:
+    if not forts or not forts <= _mots(lieu.nom):
         return False
-    mots = set(re.findall(r"[a-z0-9]+", simplifier(lieu.nom or "")))
-    return forts <= mots and distance_km(lat, lon, lieu.latitude, lieu.longitude) <= DISTANCE_SURE_KM
+    if not mots_forts(lieu.nom or "", communes) <= _mots(nom):
+        return False
+    if not genre_compatible(categorie, lieu.genre):
+        return False
+    return distance_km(lat, lon, lieu.latitude, lieu.longitude) <= DISTANCE_SURE_KM
 
 
 def rapprocher(nom: str, lat: float, lon: float, lieux: list[LieuOSM]) -> LieuOSM | None:
