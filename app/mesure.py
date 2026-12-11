@@ -125,6 +125,10 @@ def echantillon(connexion: sqlite3.Connection, recherche_id: int | None = None, 
                                    "AND (verification IS NULL OR verification != 'invalide')", (s,)):
             infos.append({"type": "e-mail", "valeur": e["adresse"], "source": e["statut"], "page": e["source_url"],
                           "preuve": e["raison"]})
+        for p in connexion.execute("SELECT prenom, nom, titre, source_url, extrait FROM personnes "
+                                   "WHERE siren = ? AND decideur = 1", (s,)):
+            infos.append({"type": "décideur (site)", "valeur": f"{p['prenom']} {p['nom']} · {p['titre']}",
+                          "source": "site", "page": p["source_url"], "preuve": p["extrait"]})
         if infos:
             etab = connexion.execute("SELECT adresse FROM etablissements WHERE siren = ? LIMIT 1", (s,)).fetchone()
             avec.append({"siren": s, "nom": c["nom"], "categorie": c["categorie"],

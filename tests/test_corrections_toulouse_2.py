@@ -438,3 +438,11 @@ def test_pas_d_adresse_devinee_sans_proprietaire_connu():
     emails = C.classer_emails([("c.dupont@etude.test", "u")], [("Claire", "Dupont"), ("Hugo", "Zorvane")],
                               [("Hugo", "Zorvane")])
     assert any(e.adresse == "h.zorvane@etude.test" and e.statut == C.DEVINEE for e in emails)
+
+
+def test_eleve_avocate_pas_decideur():
+    """Test de Bordeaux (11/12/2026) : « Élève Avocate » affichée comme décideur."""
+    from app.lecture.personnes import rang
+    for titre in ("Élève Avocate", "Élève avocat", "Avocate stagiaire", "Étudiante en droit", "Médecin remplaçant"):
+        assert rang(titre) == 10, titre
+    assert rang("Avocat associé et Présidente") == 100

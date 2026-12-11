@@ -129,7 +129,8 @@ _ANCIEN = re.compile(
     r"|\b(?:19|20)\d{2}\s*[-–—]\s*(?:19|20)\d{2}\b")
 _SUBORDONNE = re.compile(
     r"(?i)\b(?:adjointe?s?|assistante?s?|salariee?s?|collaborat(?:eur|rice)s?|stagiaires?|junior|"
-    r"clercs?|secretaires?|memorialiste|alternante?|apprentie?)\b")
+    r"clercs?|secretaires?|memorialiste|alternante?|apprentie?|eleves?|etudiante?s?|en formation|"
+    r"interne|externe|remplacante?s?|futur(?:e)?)\b")
 _DIRIGEANT = re.compile(
     r"(?i)\b(?:titulaire|co-?gerante?|gerante?|presidente?|co-?fondat(?:eur|rice)|fondat(?:eur|rice)|pdg|"
     r"direct(?:eur|rice) generale?|dirigeante?)\b")
