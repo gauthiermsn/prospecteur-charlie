@@ -71,6 +71,14 @@ def identites_ei(connexion: sqlite3.Connection, cab) -> list[tuple[list[frozense
     return resultat
 
 
+def liberal(ligne) -> bool:
+    """Une personne salariée (centre de santé, hôpital, adjoint…) n'est jamais reliée à un
+    entrepreneur individuel par son nom : le téléphone serait celui de son employeur
+    (test de Bordeaux, 11/12/2026 : dentiste salarié d'un centre mutualiste)."""
+    mode = (ligne["mode"] if "mode" in ligne.keys() else "") if not isinstance(ligne, dict) else ligne.get("mode")
+    return not str(mode or "").lower().startswith("salari")
+
+
 def meme_personne(nom: str, prenom: str, identites) -> bool:
     """Nom d'exercice = un des noms du registre ; prénom d'exercice = le premier prénom
     (ou les premiers, accolés : « Marie-José » = « MARIE JOSE »)."""
@@ -119,8 +127,8 @@ def _par_nom(lignes: list, cab, cle_structure, identites=None, echec: list | Non
             if (mots(l["_nom_structure"]) in (nom_cabinet, sigle) and mots(l["_nom_structure"]))
             or (mots(l["_enseigne"]) in (nom_cabinet, sigle) and mots(l["_enseigne"]))]
     if not bons and cab["nature_juridique"] == "1000":       # entrepreneur individuel : la personne
-        bons = [l for l in lignes if mots(f'{l["_nom"]} {l["_prenom"]}') == nom_cabinet
-                or (identites and meme_personne(l["_nom"], l["_prenom"], identites))]
+        bons = [l for l in lignes if liberal(l) and (mots(f'{l["_nom"]} {l["_prenom"]}') == nom_cabinet
+                or (identites and meme_personne(l["_nom"], l["_prenom"], identites)))]
         personnes = {(mots(l["_nom"]), mots(l["_prenom"]), l.get("rpps")) for l in bons}
         if len(personnes) > 1 and echec is not None:
             echec.append(ECHEC_HOMONYMES)
@@ -267,7 +275,8 @@ def _sante_departement(officiel, cab, code, identites, echec: list) -> list:
     if not deps or not all((d, code) in departements_lus(officiel) for d in deps):
         return []
     bons = [l for l in officiel.execute("SELECT * FROM sante WHERE code_profession = ?", (code,))
-            if departement(l["code_postal"]) in deps and meme_personne(l["nom"], l["prenom"], identites)]
+            if departement(l["code_postal"]) in deps and meme_personne(l["nom"], l["prenom"], identites)
+            and liberal(l)]
     personnes = {l["rpps"] for l in bons}
     if len(personnes) > 1:
         echec.append(ECHEC_HOMONYMES)

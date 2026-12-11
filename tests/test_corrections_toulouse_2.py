@@ -303,6 +303,9 @@ LIGNES_SANTE = [
     ligne_rpps(rpps="10000000105", nom="VARNIERE", prenom="Luc", code="10", prof="Médecin", cp="31700"),
     # Même nom dans un autre département : ne compte pas
     ligne_rpps(rpps="10000000106", nom="QUILLEBEC", prenom="Paul", code="10", prof="Médecin", cp="32000"),
+    # Salariée d'un centre de santé du même code postal : jamais reliée par le nom (test de Bordeaux)
+    ligne_rpps(rpps="10000000107", nom="SALVEXEMPLE", prenom="Jeanne", code="10", prof="Médecin", mode="Salarié",
+               role="Salarié en poste fixe", rs="CENTRE DE SANTE EXEMPLE", cp="31000", tel="05 61 00 00 07"),
 ]
 
 
@@ -318,6 +321,8 @@ def test_medecins_nom_d_usage_et_departement(base):
     dirigeant(c, "900000323", "VARNIERE", "LUC", None)
     ajouter(c, r, "900000324", "ANNE INCONNUE-EXEMPLE", "médecin", nature="1000", cp="31000", rang=5)
     dirigeant(c, "900000324", "INCONNUE-EXEMPLE", "ANNE", None)
+    ajouter(c, r, "900000325", "JEANNE SALVEXEMPLE", "médecin", nature="1000", cp="31000", rang=6)
+    dirigeant(c, "900000325", "SALVEXEMPLE", "JEANNE", None)
 
     faux = FauxSante(LIGNES_SANTE)
     transport = httpx.MockTransport(faux)
@@ -326,17 +331,17 @@ def test_medecins_nom_d_usage_et_departement(base):
     bilan = rattacher(c, chargement.connexion, r)
     assert bilan.par_methode["nom dans le même code postal"] == 2
     assert bilan.echecs == {"900000322": ECHEC_ABSENT_CP, "900000323": ECHEC_ABSENT_CP,
-                            "900000324": ECHEC_ABSENT_CP}
+                            "900000324": ECHEC_ABSENT_CP, "900000325": ECHEC_ABSENT_CP}
 
     demandes, sirens = a_chercher_dans_le_departement(c, bilan)
-    assert demandes == {("31", "10")} and sorted(sirens) == ["900000322", "900000323", "900000324"]
+    assert demandes == {("31", "10")} and sorted(sirens) == ["900000322", "900000323", "900000324", "900000325"]
     asyncio.run(en_ligne.charger_departements(chargement, demandes, transport=transport, rythme=rythme_rapide()))
     plage = [u.params for u in faux.appels if "Code postal (coord. structure)__greater" in u.params][0]
     assert plage["Code postal (coord. structure)__greater"] == "31000"
     assert plage["Code postal (coord. structure)__strictly_less"] == "32000"
     second = rattacher(c, chargement.connexion, sirens=sirens)
     assert second.par_methode["nom et prénom uniques dans le département"] == 1
-    assert second.echecs == {"900000323": ECHEC_HOMONYMES, "900000324": ECHEC_ABSENT}
+    assert second.echecs == {"900000323": ECHEC_HOMONYMES, "900000324": ECHEC_ABSENT, "900000325": ECHEC_ABSENT}
 
     pros = {r["siren"]: r["identifiant"] for r in c.execute("SELECT siren, identifiant FROM professionnels")}
     assert pros == {"900000320": "RPPS 10000000101", "900000321": "RPPS 10000000102",
