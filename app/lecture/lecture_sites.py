@@ -234,7 +234,9 @@ async def lire_sites(connexion: sqlite3.Connection, recherche_id: int, *, parall
                     (cab["siren"],)) if not est_role_de_controle(d["qualite"])]
                 lecture = analyser(pages, siren=cab["siren"], nom=cab["nom"], categorie=cab["categorie"],
                                    domaine=normaliser_domaine(cab["url"]), dirigeants=dirigeants,
-                                   date_creation=cab["date_creation"], aujourdhui=aujourdhui)
+                                   date_creation=cab["date_creation"], aujourdhui=aujourdhui,
+                                   codes_postaux=[r[0] for r in connexion.execute(
+                                       "SELECT code_postal FROM etablissements WHERE siren = ?", (cab["siren"],))])
                 bilan.duree_analyse += time.monotonic() - debut_analyse
             async with verrou_base:
                 _enregistrer(connexion, cab, statut, cab["url"], pages, demandees, lecture)

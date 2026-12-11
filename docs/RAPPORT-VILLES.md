@@ -128,3 +128,27 @@ corrigés** :
   région) → ignorés dès la lecture, même s'ils sont de la même région.
 Remarque : une agence immobilière à plusieurs agences affiche les numéros de toutes ses agences (publiés sur
 son site, pas faux, mais pas tous ceux de l'agence de la zone).
+
+### Angers 10 km
+
+2 752 cabinets au registre ; 12,1 min. Requêtes : registre 436, API tabulaire 33, Overpass 12,
+sites 545 (449 sites essayés).
+
+| Métier | Cabinets | Téléphone | E-mail | Site sûr | Décideur | Annuaire officiel |
+|---|---:|---:|---:|---:|---:|---:|
+| notaire | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 17 (100 %) | - |
+| avocat | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 17 (100 %) | 13 (76 %) |
+| expert-comptable | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 14 (82 %) | - |
+| agent immobilier | 17 | 0 (0 %) | 0 (0 %) | 0 (0 %) | 11 (65 %) | - |
+| courtier | 17 | 2 (12 %) | 1 (6 %) | 2 (12 %) | 16 (94 %) | - |
+| médecin | 17 | 8 (47 %) | 0 (0 %) | 0 (0 %) | 17 (100 %) | 11 (65 %) |
+| dentiste | 16 | 2 (12 %) | 0 (0 %) | 0 (0 %) | 16 (100 %) | 13 (81 %) |
+| pharmacie | 16 | 14 (88 %) | 0 (0 %) | 0 (0 %) | 16 (100 %) | 15 (94 %) |
+| ingénierie | 16 | 1 (6 %) | 1 (6 %) | 1 (6 %) | 15 (94 %) | - |
+| **Total** | 150 | 27 (18 %) | 2 (1 %) | 3 (2 %) | 139 (93 %) | 52 |
+
+Contrôle : 3 sites prouvés (dont 1 par le SIREN), 16 téléphones de l'Annuaire Santé retrouvés sur la bonne
+ligne (2 noms très courants revérifiés avec le code postal). **Aucune information fausse.** Corrigé quand
+même : un bureau d'études national affichait les numéros de toutes ses agences (jusqu'à La Réunion) sur la
+fiche de son agence d'Angers → sur un site à plusieurs agences, seuls les numéros écrits après le code
+postal du cabinet sont gardés (vérifié sur la vraie page : 1 numéro gardé, 8 écartés).

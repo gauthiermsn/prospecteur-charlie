@@ -479,3 +479,13 @@ def test_adresse_ou_phrase_pas_un_titre():
             "<div><h3>Technopôle Exemple</h3><p>2 Av. du Président Pierre Exemple</p></div>"
             "<div><h3>Hélène Zorvane</h3><p>Pharmacienne titulaire</p></div>")
     assert [p.nom_complet for p in depuis_les_lignes(page, "https://x.test/")] == ["Hélène Zorvane"]
+
+
+def test_site_a_plusieurs_agences_seulement_celle_du_cabinet():
+    """Test d'Angers (11/12/2026) : un site national liste toutes ses agences."""
+    page = ("<p>Siège, 12 rue Exemple, 31000 Toulouse 05 61 00 00 01</p>"
+            "<p>Agence Pays de la Loire, 13 rue Exemple, 49000 Angers 06 50 00 00 02</p>"
+            "<p>Agence Réunion, 2 rue Exemple, 97400 Saint-Denis 06 92 00 00 03</p>")
+    assert C.numeros_d_autres_agences(page, ["49000"]) == {"05 61 00 00 01", "06 92 00 00 03"}
+    assert C.numeros_d_autres_agences(page, ["75001"]) == set()          # cabinet absent : rien écarté
+    assert C.numeros_d_autres_agences("<p>1 rue X 49000 Angers 02 41 00 00 01</p>", ["49000"]) == set()

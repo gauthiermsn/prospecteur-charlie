@@ -249,7 +249,7 @@ def categorie_lue(pages_phrases) -> str | None:
 
 def analyser(pages: list[tuple[str, str]], *, siren: str, nom: str, categorie: str, domaine: str,
              dirigeants: list[tuple[str | None, str | None]] = (), date_creation: str | None = None,
-             aujourdhui: date | None = None) -> Lecture:
+             aujourdhui: date | None = None, codes_postaux=()) -> Lecture:
     """Tout ce que les pages (url, html) disent du cabinet. Fonction pure : aucun accès réseau."""
     lecture = Lecture()
     pages_phrases = [(url, phrases(retirer_citations(html))) for url, html in pages]
@@ -258,7 +258,10 @@ def analyser(pages: list[tuple[str, str]], *, siren: str, nom: str, categorie: s
     lecture.decideurs = decideurs(lecture.personnes)
 
     for url, html in pages:
+        autres_agences = C.numeros_d_autres_agences(html, codes_postaux)
         for numero in C.telephones_de_la_page(html):
+            if numero in autres_agences:
+                continue
             if numero not in [t[0] for t in lecture.telephones]:
                 lecture.telephones.append((numero, C.type_de_numero(numero), url))
 

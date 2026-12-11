@@ -350,6 +350,28 @@ def telephones_de_la_page(html: str) -> list[str]:
     return [n for n in trouves if n not in fax]
 
 
+def numeros_d_autres_agences(html: str, codes_postaux) -> set[str]:
+    """Site à plusieurs agences (test d'Angers, 11/12/2026 : bureau d'études national) : chaque
+    numéro est rattaché au code postal écrit juste avant lui (250 caractères). Si la page en montre
+    plusieurs et que celui du cabinet en fait partie, les numéros des AUTRES agences sont écartés.
+    Sinon (une seule adresse, ou celle du cabinet absente) rien n'est écarté."""
+    codes = {c for c in (codes_postaux or ()) if c}
+    if not codes or not html:
+        return set()
+    texte = html_lib.unescape(re.sub(r"(?s)<[^>]+>", " ", retirer_code(html))).replace("\xa0", " ")
+    cps = [(m.start(), m.group(0)) for m in re.finditer(r"(?<!\d)\d{5}(?!\d)", texte)]
+    agence_de: dict[str, set[str]] = {}
+    for m in _TEL.finditer(texte):
+        numero = normaliser_numero(m.group(0))
+        avant = [cp for pos, cp in cps if m.start() - 250 <= pos < m.start()]
+        if numero and avant:
+            agence_de.setdefault(numero, set()).add(avant[-1])
+    vus = {cp for v in agence_de.values() for cp in v}
+    if len(vus) < 2 or not (vus & codes):
+        return set()
+    return {n for n, v in agence_de.items() if not (v & codes)}
+
+
 # ---------- Téléphone d'une autre région ----------
 # Indicatifs des fixes : 01 Île-de-France, 02 Nord-Ouest, 03 Nord-Est, 04 Sud-Est,
 # 05 Sud-Ouest (plan de numérotation de l'Arcep). Un fixe d'une autre zone que le
