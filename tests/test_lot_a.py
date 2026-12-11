@@ -54,8 +54,12 @@ def test_lieux_sans_site_gardes_pour_leur_telephone():
 # ---------- Domaine deviné ----------
 
 def test_candidats_de_domaine():
-    assert domaines.candidats("SCP DURANDAL", "notaire") == [
+    assert domaines.candidats("SCP DURANDAL", "notaire")[:4] == [
         "https://durandal.fr/", "https://etude-durandal.fr/", "https://durandal-notaires.fr/", "https://office-durandal.fr/"]
+    # élargi le 11/12/2026 : .com et sous-domaine de l'ordre ensuite
+    assert domaines.candidats("SCP DURANDAL", "notaire")[4:] == [
+        "https://durandal.com/", "https://etude-durandal.com/", "https://durandal-notaires.com/",
+        "https://office-durandal.com/", "https://durandal.notaires.fr/"]
     assert domaines.candidats("PHARMACIE EPSILON", "pharmacie")[:2] == [
         "https://epsilon.fr/", "https://pharmacie-epsilon.fr/"]
     assert domaines.candidats("MONSIEUR PAUL ZORVANE", "médecin")[0] == "https://paul-zorvane.fr/"

@@ -117,6 +117,14 @@ class TransportPublic(httpx.AsyncBaseTransport):
                 if index == len(adresses) - 1:
                     raise
 
+    async def nom_existe(self, hote: str, delai: float = 5.0) -> bool:
+        """Le nom de domaine existe-t-il (DNS) ? Sert à ne jamais ouvrir un domaine deviné qui
+        n'existe pas : aucune requête web pour rien."""
+        try:
+            return bool(await self._resoudre(hote, 443, delai))
+        except (OSError, asyncio.TimeoutError, ValueError):
+            return False
+
     async def aclose(self) -> None:
         await self._interne.aclose()
 

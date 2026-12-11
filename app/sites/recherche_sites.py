@@ -24,7 +24,8 @@ from app.registre.client import USER_AGENT, ErreurRegistre, Rythme, nouveau_clie
 from app.lecture.coordonnees import FIXE, telephone_douteux, type_de_numero
 from app.sites import domaines, osm, serper
 from app.sites.filtres import normaliser_domaine
-from app.sites.reseau import client_sites
+from app.registre.metiers import est_role_de_controle
+from app.sites.reseau import TransportPublic, client_sites
 from app.sites.preuve import identite as identite_de
 from app.sites.verification import DOUTEUX, TROUVE, Politesse, verifier
 
@@ -89,6 +90,20 @@ def _telephone_osm(connexion, siren, lieu: osm.LieuOSM) -> bool:
     return curseur.rowcount > 0
 
 
+def _autres_noms(connexion, siren) -> list[str]:
+    """Enseignes, nom commercial et sigle du registre."""
+    noms = [r[0] for r in connexion.execute("SELECT nom FROM noms_commerciaux WHERE siren = ?", (siren,))]
+    sigle = connexion.execute("SELECT sigle FROM cabinets WHERE siren = ?", (siren,)).fetchone()
+    return noms + ([sigle[0]] if sigle and sigle[0] else [])
+
+
+def _dirigeants(connexion, siren) -> list[tuple[str, str]]:
+    """Dirigeants personnes physiques non protégés (pas les rôles de contrôle)."""
+    return [(d["nom"], d["prenoms"]) for d in connexion.execute(
+        "SELECT nom, prenoms, qualite FROM dirigeants WHERE siren = ? AND type = 'personne' AND protege = 0",
+        (siren,)) if d["nom"] and not est_role_de_controle(d["qualite"])]
+
+
 def _enregistrer(connexion, siren, statut, url, source, raison):
     connexion.execute(
         "INSERT OR IGNORE INTO sites VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -122,8 +137,9 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
     if not cabinets:
         return bilan
 
+    transport_web = transport_sites or TransportPublic()
     async with nouveau_client(transport_api) as client_api, \
-            client_sites(USER_AGENT, transport_sites) as client_web:
+            client_sites(USER_AGENT, transport_web) as client_web:
         # 1. OpenStreetMap : une seule requête pour toute la zone (marge de 1,5 km)
         lieux = []
         try:
@@ -197,10 +213,15 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
                         douteux = (verdict.url, SOURCE_SERPER, verdict.raison)
 
             if deviner:
-                for candidat in domaines.candidats(cab["nom"], cab["categorie"], identite.communes):
+                for candidat in domaines.candidats(cab["nom"], cab["categorie"], identite.communes,
+                                                   autres_noms=_autres_noms(connexion, cab["siren"]),
+                                                   dirigeants=_dirigeants(connexion, cab["siren"])):
                     if normaliser_domaine(candidat) in essayes:
                         continue
                     essayes.add(normaliser_domaine(candidat))
+                    existe = getattr(transport_web, "nom_existe", None)
+                    if existe and not await existe(normaliser_domaine(candidat)):
+                        continue   # domaine inexistant : pas de requête web
                     verdict = await verifier(client_web, politesse, candidat, identite, exigeant=True)
                     if verdict.statut == TROUVE:
                         return TROUVE, verdict.url, SOURCE_DEVINE, verdict.raison

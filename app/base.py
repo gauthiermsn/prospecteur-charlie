@@ -80,6 +80,16 @@ CREATE TABLE IF NOT EXISTS etablissements (
     lu_le        TEXT NOT NULL
 );
 
+-- Enseignes et noms commerciaux du registre (pour mieux deviner le site), 11/12/2026
+CREATE TABLE IF NOT EXISTS noms_commerciaux (
+    siren        TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
+    nom          TEXT NOT NULL,
+    origine      TEXT NOT NULL,         -- enseigne ou nom commercial
+    source       TEXT NOT NULL,
+    lu_le        TEXT NOT NULL,
+    PRIMARY KEY (siren, nom)
+);
+
 CREATE TABLE IF NOT EXISTS dirigeants (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     siren         TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,

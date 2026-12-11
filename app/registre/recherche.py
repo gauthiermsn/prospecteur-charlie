@@ -106,6 +106,9 @@ def _enregistrer_cabinet(connexion, entreprise, categorie, raison, courtier, eta
                 round(distance, 2), int(bool(etab.get("est_siege"))), SOURCE_REGISTRE, lu_le,
             ),
         )
+        for origine, nom in _noms_commerciaux(etab, entreprise.get("siege")):
+            connexion.execute("INSERT OR IGNORE INTO noms_commerciaux VALUES (?, ?, ?, ?, ?)",
+                              (siren, nom, origine, SOURCE_REGISTRE, lu_le))
         for dirigeant in entreprise.get("dirigeants") or []:
             _enregistrer_dirigeant(connexion, siren, dirigeant, lu_le)
         _enregistrer_finances(connexion, siren, entreprise.get("finances"), lu_le)
@@ -289,3 +292,19 @@ async def estimer(connexion: sqlite3.Connection, ville: str, rayon_km: int, meti
             estimation.par_metier[M.FAMILLES[cle].libelle] = total
             estimation.nombre += total
     return estimation
+
+
+def _noms_commerciaux(*etablissements) -> list[tuple[str, str]]:
+    """[(« enseigne » ou « nom commercial », nom)] de l'établissement retenu et du siège, sans doublon."""
+    vus, noms = set(), []
+    for etab in etablissements:
+        if not etab:
+            continue
+        for origine, valeurs in (("enseigne", etab.get("liste_enseignes") or []),
+                                 ("nom commercial", [etab.get("nom_commercial")])):
+            for nom in valeurs:
+                nom = (nom or "").strip()
+                if nom and nom.upper() not in vus:
+                    vus.add(nom.upper())
+                    noms.append((origine, nom))
+    return noms
