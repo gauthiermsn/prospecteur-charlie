@@ -256,17 +256,22 @@ def fiche_cabinet(request: Request, siren: str):
         suivi = prospects.lire_suivi(connexion, siren)
         ligne = connexion.execute(
             "SELECT opposition_prospection, source_url FROM cabinets WHERE siren = ?", (siren,)).fetchone()
-        commune = connexion.execute("SELECT commune FROM etablissements WHERE siren = ? LIMIT 1", (siren,)).fetchone()
+        commune = connexion.execute("SELECT commune, adresse FROM etablissements WHERE siren = ? "
+                                    "ORDER BY distance_km LIMIT 1", (siren,)).fetchone()
         ville = commune[0] if commune else None
         decideur = next((p for p in f.personnes if p.decideur), None)
-        liens = liens_voir(f.nom, f.categorie, ville)
+        liens = liens_voir(f.nom, f.categorie, ville, adresse=commune[1] if commune else None)
+        site = connexion.execute("SELECT source, raison FROM sites WHERE siren = ?", (siren,)).fetchone()
+        avertissement_site = site["raison"] if site and site["source"] == prospects.SOURCE_INDIQUE \
+            and (site["raison"] or "").startswith("Attention") else ""
         liens_personnes = {p.nom_affiche: liens_voir(f.nom, f.categorie, ville, personne=p.nom_affiche)
                            for p in f.personnes}
     return afficher(request, "cabinet.html", "prospects", f=f, suivi=suivi,
                     metier=prospects.METIER_AFFICHE.get(f.categorie, f.categorie),
                     type_affiche="Client direct" if f.type_cible == M.CLIENT_DIRECT else "Prescripteur",
                     refus=ligne["opposition_prospection"] == 1, fiche_registre=ligne["source_url"],
-                    couleur=prospects.couleur, liens=liens, liens_personnes=liens_personnes, decideur=decideur)
+                    couleur=prospects.couleur, liens=liens, liens_personnes=liens_personnes, decideur=decideur,
+                    avertissement_site=avertissement_site)
 
 
 @app.put("/api/cabinets/{siren}/suivi")
@@ -290,6 +295,50 @@ def saisir(siren: str, donnees: dict = Body(...)):
             return erreur("Cabinet introuvable.", 404)
         except ValueError as e:
             return erreur(str(e))
+
+
+@app.post("/api/cabinets/{siren}/saisie-rapide")
+def saisie_rapide(siren: str, donnees: dict = Body(...)):
+    """Tableau « Mes prospects » : le CGP colle un téléphone, un e-mail ou un site ; on devine lequel."""
+    valeur = str(donnees.get("valeur") or "").strip()
+    if not valeur:
+        return erreur("Collez un téléphone, un e-mail ou un site.")
+    champ = prospects.deviner_champ(valeur)
+    with base() as connexion:
+        try:
+            prospects.saisir(connexion, siren, champ, valeur)
+        except KeyError:
+            return erreur("Cabinet introuvable.", 404)
+        except ValueError as e:
+            return erreur(str(e))
+        lignes = prospects.liste(connexion, siren=siren)
+    return {"champ": champ, "ligne": lignes[0] if lignes else None}
+
+
+@app.post("/api/cabinets/{siren}/lire-site")
+async def lire_site(siren: str):
+    """Lit le site que le CGP a saisi pour ce cabinet (robots.txt, 6 pages, politesse)."""
+    from app.lecture.lecture_sites import lire_site_indique
+    dep = app.state.dependances
+    with base() as connexion:
+        saisi = prospects.lire_saisies(connexion, siren).get("site")
+        if not saisi:
+            return erreur("Saisissez d'abord le site du cabinet.")
+        try:
+            resultat = await lire_site_indique(
+                connexion, siren, saisi["valeur"],
+                transport_sites=dep.transport_sites if dep else None, politesse=dep.politesse if dep else None)
+        except KeyError:
+            return erreur("Cabinet introuvable.", 404)
+        lignes = prospects.liste(connexion, siren=siren)
+    if resultat.statut != "lu":
+        message = f"Site non lu : {resultat.statut}."
+    else:
+        message = (f"Site lu : {resultat.telephones} téléphone{'s' if resultat.telephones > 1 else ''}, "
+                   f"{resultat.emails} e-mail{'s' if resultat.emails > 1 else ''}, "
+                   f"{resultat.decideurs} décideur{'s' if resultat.decideurs > 1 else ''}.")
+    return {"statut": resultat.statut, "message": message, "avertissement": resultat.avertissement,
+            "ligne": lignes[0] if lignes else None}
 
 
 @app.post("/api/cabinets/{siren}/notes")

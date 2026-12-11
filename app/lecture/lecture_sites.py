@@ -36,6 +36,7 @@ PARALLELES = 8
 PAGES_MAX = 6
 TAILLE_MAX_PAGE = 2_000_000
 LU, PROTEGE, INTERDIT, MUET = "lu", "site protégé", "robots.txt interdit", "ne répond pas"
+SOURCE_INDIQUE = "site indiqué par vous"
 
 
 @dataclass
@@ -132,7 +133,7 @@ async def lire_un_site(client, politesse, url: str) -> tuple[str, list[tuple[str
     return LU, pages, demandees
 
 
-def _enregistrer(connexion, cab, statut, url, pages, demandees, lecture: Lecture | None):
+def _enregistrer(connexion, cab, statut, url, pages, demandees, lecture: Lecture | None, source_tel: str = "site"):
     lu_le = _maintenant()
     for adresse, code in demandees:
         connexion.execute("INSERT OR IGNORE INTO pages_lues VALUES (?, ?, ?, ?)", (cab["siren"], adresse, code, lu_le))
@@ -160,11 +161,11 @@ def _enregistrer(connexion, cab, statut, url, pages, demandees, lecture: Lecture
         # Publié sur le site : il remplace la même ligne venue d'OpenStreetMap.
         connexion.execute(
             """INSERT INTO telephones (siren, numero, type, source_url, lu_le, source, douteux)
-               VALUES (?, ?, ?, ?, ?, 'site', ?)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(siren, numero) DO UPDATE SET type = excluded.type,
-                   source_url = excluded.source_url, lu_le = excluded.lu_le, source = 'site',
+                   source_url = excluded.source_url, lu_le = excluded.lu_le, source = excluded.source,
                    douteux = excluded.douteux""",
-            (cab["siren"], numero, type_, source, lu_le, telephone_douteux(numero, codes_postaux)))
+            (cab["siren"], numero, type_, source, lu_le, source_tel, telephone_douteux(numero, codes_postaux)))
     for e in lecture.emails:
         if e.statut != GENERALE and e.personne not in decideurs:
             continue  # adresse d'un salarié ou sans propriétaire : pas utile, pas gardée
@@ -183,6 +184,17 @@ def _enregistrer(connexion, cab, statut, url, pages, demandees, lecture: Lecture
             "UPDATE cabinets SET categorie = ?, raison_categorie = ? WHERE siren = ? AND categorie = 'inconnu'",
             (lecture.categorie_site, f"confirmé par son site ({url})", cab["siren"]))
     connexion.commit()
+
+
+def _analyser(connexion, cab, url, pages, aujourdhui=None) -> Lecture:
+    dirigeants = [(d["nom"], d["prenoms"]) for d in connexion.execute(
+        "SELECT nom, prenoms, qualite FROM dirigeants WHERE siren = ? AND type = 'personne'",
+        (cab["siren"],)) if not est_role_de_controle(d["qualite"])]
+    return analyser(pages, siren=cab["siren"], nom=cab["nom"], categorie=cab["categorie"],
+                    domaine=normaliser_domaine(url), dirigeants=dirigeants,
+                    date_creation=cab["date_creation"], aujourdhui=aujourdhui,
+                    codes_postaux=[r[0] for r in connexion.execute(
+                        "SELECT code_postal FROM etablissements WHERE siren = ?", (cab["siren"],))])
 
 
 def _compter(ligne: BilanLecture, statut: str, pages, lecture: Lecture | None, reclasse: bool):
@@ -229,14 +241,7 @@ async def lire_sites(connexion: sqlite3.Connection, recherche_id: int, *, parall
             lecture = None
             if statut == LU:
                 debut_analyse = time.monotonic()
-                dirigeants = [(d["nom"], d["prenoms"]) for d in connexion.execute(
-                    "SELECT nom, prenoms, qualite FROM dirigeants WHERE siren = ? AND type = 'personne'",
-                    (cab["siren"],)) if not est_role_de_controle(d["qualite"])]
-                lecture = analyser(pages, siren=cab["siren"], nom=cab["nom"], categorie=cab["categorie"],
-                                   domaine=normaliser_domaine(cab["url"]), dirigeants=dirigeants,
-                                   date_creation=cab["date_creation"], aujourdhui=aujourdhui,
-                                   codes_postaux=[r[0] for r in connexion.execute(
-                                       "SELECT code_postal FROM etablissements WHERE siren = ?", (cab["siren"],))])
+                lecture = _analyser(connexion, cab, cab["url"], pages, aujourdhui)
                 bilan.duree_analyse += time.monotonic() - debut_analyse
             async with verrou_base:
                 _enregistrer(connexion, cab, statut, cab["url"], pages, demandees, lecture)
@@ -248,3 +253,58 @@ async def lire_sites(connexion: sqlite3.Connection, recherche_id: int, *, parall
         await asyncio.gather(*(un_cabinet(c) for c in cabinets))
     bilan.duree = time.monotonic() - debut
     return bilan
+
+
+@dataclass
+class LectureIndiquee:
+    statut: str                      # lu, site protégé, robots.txt interdit, ne répond pas
+    telephones: int = 0
+    emails: int = 0
+    decideurs: int = 0
+    avertissement: str | None = None  # SIREN d'une autre société affiché sur le site
+
+
+async def lire_site_indique(connexion: sqlite3.Connection, siren: str, url: str, *,
+                            transport_sites: httpx.AsyncBaseTransport | None = None,
+                            politesse: Politesse | None = None, aujourdhui: date | None = None) -> LectureIndiquee:
+    """Lit le site que le CGP a indiqué pour ce cabinet (mêmes règles de politesse).
+
+    La preuve forte n'est pas exigée : c'est le CGP qui a choisi le site. Mais si le site affiche le
+    SIREN d'une autre société, un avertissement est noté et renvoyé. Ce que disait un site lu avant
+    pour ce cabinet (décideurs, e-mails, téléphones du site, signaux, spécialités) est remplacé ;
+    les numéros des annuaires officiels et d'OpenStreetMap, le suivi et les notes ne sont pas touchés.
+    """
+    from app.sites.preuve import autre_societe, identite as identite_de
+    from app.sites.verification import texte_de_page
+    cab = connexion.execute("SELECT siren, nom, categorie, date_creation FROM cabinets WHERE siren = ?",
+                            (siren,)).fetchone()
+    if cab is None:
+        raise KeyError(siren)
+    async with client_sites(USER_AGENT, transport_sites) as client:
+        try:
+            statut, pages, demandees = await lire_un_site(client, politesse or Politesse(), url)
+        except AdresseInterdite:
+            statut, pages, demandees = MUET, [], []
+    lecture = _analyser(connexion, cab, url, pages, aujourdhui) if statut == LU else None
+    autre = None
+    if pages:
+        ident = identite_de(connexion, siren)
+        autre = next((a for a in (autre_societe(ident, texte_de_page(h)) for _, h in pages) if a), None)
+    avertissement = (f"Attention : ce site affiche le SIREN d'une autre société ({autre}). "
+                     "Vérifiez que c'est bien celui du cabinet.") if autre else None
+
+    for table in ("lectures", "pages_lues", "personnes", "emails", "specialites"):
+        connexion.execute(f"DELETE FROM {table} WHERE siren = ?", (siren,))
+    connexion.execute("DELETE FROM telephones WHERE siren = ? AND source IN ('site', ?)", (siren, SOURCE_INDIQUE))
+    connexion.execute("DELETE FROM signaux WHERE siren = ? AND source = 'site'", (siren,))
+    connexion.execute("INSERT OR REPLACE INTO sites (siren, statut, url, domaine, source, raison, lu_le) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      (siren, "trouvé", url, normaliser_domaine(url), SOURCE_INDIQUE, avertissement or "indiqué par vous", _maintenant()))
+    _enregistrer(connexion, cab, statut, url, pages, demandees, lecture, source_tel=SOURCE_INDIQUE)
+    if lecture is None:
+        return LectureIndiquee(statut, avertissement=avertissement)
+    decideurs = {(p.prenom, p.nom) for p in lecture.decideurs}
+    return LectureIndiquee(
+        statut, telephones=len(lecture.telephones),
+        emails=sum(1 for e in lecture.emails if e.statut == GENERALE or e.personne in decideurs),
+        decideurs=len(lecture.decideurs), avertissement=avertissement)

@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 
 from app.cgp import LIBELLES_CIBLES
 from app.contexte import NON_PUBLIE, cree_en, effectif
+from app.lecture.lecture_sites import SOURCE_INDIQUE
 from app.liens import liens_voir
 from app.personnes import personnes_du_cabinet
 from app.emails import reoon
@@ -75,22 +76,27 @@ def caches_par_les_regles(connexion: sqlite3.Connection) -> Counter:
     return compte
 
 
-def liste(connexion: sqlite3.Connection, aujourdhui: date | None = None) -> list[dict]:
-    """Tous les cabinets sélectionnés (toutes recherches), du plus proche au plus loin, les plus anciens d'abord."""
+def liste(connexion: sqlite3.Connection, aujourdhui: date | None = None, siren: str | None = None) -> list[dict]:
+    """Tous les cabinets sélectionnés (toutes recherches), du plus proche au plus loin, les plus anciens d'abord.
+    siren : la ligne d'un seul cabinet (mise à jour du tableau après une saisie)."""
     lignes = connexion.execute(
         """SELECT c.siren, c.nom, c.categorie, c.date_creation, c.tranche_effectif, c.opposition_prospection,
                   c.nature_juridique, c.categorie_entreprise,
                   MIN(rc.distance_km) AS distance_km,
                   (SELECT commune FROM etablissements e WHERE e.siren = c.siren AND e.siret = rc.siret) AS commune,
-                  su.statut, su.date_rdv, t.statut AS statut_site, t.url AS url_site, l.statut AS statut_lecture
+                  COALESCE((SELECT adresse FROM etablissements e WHERE e.siren = c.siren AND e.siret = rc.siret),
+                           (SELECT adresse FROM etablissements e WHERE e.siren = c.siren
+                            ORDER BY e.distance_km LIMIT 1)) AS adresse,
+                  su.statut, su.date_rdv, t.statut AS statut_site, t.url AS url_site, t.source AS source_site,
+                  t.raison AS raison_site, l.statut AS statut_lecture
            FROM selections s
            JOIN cabinets c ON c.siren = s.siren
            LEFT JOIN recherche_cabinets rc ON rc.siren = c.siren AND rc.recherche_id = s.recherche_id
            LEFT JOIN suivi su ON su.siren = c.siren
            LEFT JOIN sites t ON t.siren = c.siren
            LEFT JOIN lectures l ON l.siren = c.siren
-           WHERE c.siren NOT IN (SELECT siren FROM exclusions)
-           GROUP BY c.siren""").fetchall()
+           WHERE c.siren NOT IN (SELECT siren FROM exclusions) AND (? IS NULL OR c.siren = ?)
+           GROUP BY c.siren""", (siren, siren)).fetchall()
     resultat = []
     for l in lignes:
         siren = l["siren"]
@@ -109,8 +115,8 @@ def liste(connexion: sqlite3.Connection, aujourdhui: date | None = None) -> list
         saisies = lire_saisies(connexion, siren)
         telephone = connexion.execute(
             "SELECT numero FROM telephones WHERE siren = ? AND douteux IS NULL "
-            "ORDER BY source = 'site' DESC, type = 'fixe' DESC LIMIT 1",
-            (siren,)).fetchone()
+            "ORDER BY source IN ('site', ?) DESC, type = 'fixe' DESC LIMIT 1",
+            (siren, SOURCE_INDIQUE)).fetchone()
         emails = connexion.execute(
             "SELECT adresse, statut, verification FROM emails WHERE siren = ? "
             "AND (verification IS NULL OR verification != 'invalide')", (siren,)).fetchall()
@@ -140,7 +146,9 @@ def liste(connexion: sqlite3.Connection, aujourdhui: date | None = None) -> list
             "date_rdv": l["date_rdv"] or "",
             "refus_prospection": l["opposition_prospection"] == 1,
             "site": saisies["site"]["valeur"] if "site" in saisies else (l["url_site"] if l["statut_site"] == "trouvé" else ""),
-            "liens": liens_voir(l["nom"], l["categorie"], l["commune"]),
+            "liens": liens_voir(l["nom"], l["categorie"], l["commune"], adresse=l["adresse"]),
+            "avertissement_site": (l["raison_site"] if l["source_site"] == SOURCE_INDIQUE
+                                   and (l["raison_site"] or "").startswith("Attention") else ""),
             "etat_site": l["statut_lecture"] or (l["statut_site"] or "à chercher"),
             "_tri": cle_de_tri(distance if distance is not None else 9999, l["date_creation"], siren),
         })
@@ -186,6 +194,18 @@ def _valider_saisie(champ: str, valeur: str) -> str:
     if not re.fullmatch(r"https?://[A-Za-z0-9.-]+\.[A-Za-z]{2,}(/[^\s]*)?", adresse) or len(adresse) > 300:
         raise ValueError("Adresse de site attendue (ex. cabinet-dupont.fr).")
     return adresse
+
+
+def deviner_champ(valeur: str) -> str:
+    """Ce que le CGP a collé : « telephone », « email » ou « site » (saisie rapide du tableau).
+    Un numéro : surtout des chiffres (avec +, espaces, points, tirets, parenthèses)."""
+    v = (valeur or "").strip()
+    if "@" in v:
+        return "email"
+    chiffres = re.sub(r"\D", "", v)
+    if len(chiffres) >= 9 and re.fullmatch(r"[\d\s+().\-/]+", v):
+        return "telephone"
+    return "site"
 
 
 def saisir(connexion: sqlite3.Connection, siren: str, champ: str, valeur: str | None) -> dict:

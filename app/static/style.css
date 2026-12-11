@@ -644,3 +644,12 @@ textarea.champ { resize: vertical; min-height: 70px; }
 .champs-saisie { display: grid; gap: 6px; margin-top: 8px; }
 .champs-saisie .bouton { justify-self: start; margin-top: 6px; }
 .liens-ligne a { margin-right: 12px; display: inline-block; }
+
+/* « Voir sur Google » et saisie rapide (11/12/2026) */
+.liens-ligne a.lien-principal { color: var(--accent); border: 1px solid var(--bordure); border-radius: 999px;
+  padding: 1px 8px; font-weight: 500; }
+.liens-ligne a.lien-principal:hover { border-color: var(--accent); }
+.saisie-rapide { margin-top: 6px; }
+.champ-rapide { width: 100%; min-height: 30px; padding: 4px 8px; font-size: 12px; }
+.etat-saisie { display: block; margin-top: 3px; color: var(--secondaire); font-size: 12px; }
+.avertissement { display: block; margin-top: 3px; color: #f0b35a; font-size: 12px; }

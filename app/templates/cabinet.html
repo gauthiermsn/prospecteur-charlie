@@ -28,10 +28,10 @@
       </div>
       <div class="liens-voir">
         {% for l in liens %}
-        <a class="bouton" href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.libelle }}</a>
+        <a class="bouton {{ 'bouton-plein' if l.principal }}" href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.libelle }}</a>
         {% endfor %}
       </div>
-      <p class="aide">Ces boutons ouvrent la recherche dans votre navigateur ; l'application ne lit pas ces pages.</p>
+      <p class="aide">Ces boutons ouvrent la recherche dans un nouvel onglet ; l'application ne lit pas ces pages. Trouvé un téléphone, un e-mail ou le site ? Collez-le dans « Corriger ou compléter à la main ».</p>
     </div>
   </header>
 
@@ -53,6 +53,7 @@
             <dt>Site web</dt>
             <dd>{% if f.site.url %}<a href="{{ f.site.url }}" target="_blank" rel="noopener noreferrer">{{ f.site.valeur }}</a>{% else %}<span class="non-publie">{{ f.site.valeur }}</span>{% endif %}
               {% if f.site.source %}<small class="source-info">{{ f.site.source }}{% if f.site.date %} · {{ f.site.date[:10] }}{% endif %}</small>{% endif %}
+              {% if avertissement_site %}<small class="avertissement">{{ avertissement_site }}</small>{% endif %}
             </dd>
           </div>
         </dl>
@@ -123,7 +124,9 @@
             <label class="etiquette-champ" for="saisie-site">Site</label>
             <input class="champ" id="saisie-site" type="text" x-model="saisies.site" placeholder="cabinet-dupont.fr">
             <button class="bouton bouton-plein" type="submit">Enregistrer</button>
+            {% if f.saisies.site %}<button class="bouton" type="button" @click="lireSite().then(() => setTimeout(() => location.reload(), 1500)).catch(e => { lecture = ''; $dispatch('message', e.message); })">Relire le site</button>{% endif %}
           </form>
+          <p class="aide" x-show="lecture" x-text="lecture"></p>
         </details>
       </section>
 
@@ -186,16 +189,26 @@
       dateRdv: c.date_rdv,
       notes: [...c.notes],
       saisies: { telephone: c.saisies.telephone || "", email: c.saisies.email || "", site: c.saisies.site || "" },
+      lecture: "",
       async enregistrerSaisies() {
         try {
+          let siteChange = false;
           for (const champ of ["telephone", "email", "site"]) {
             if ((c.saisies[champ] || "") === this.saisies[champ].trim()) continue;
             const r = await api("PUT", "/api/cabinets/" + c.siren + "/saisie", { champ: champ, valeur: this.saisies[champ] });
             c.saisies = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.valeur]));
+            if (champ === "site" && c.saisies.site) siteChange = true;
           }
-          this.$dispatch("message", "Enregistré.");
-          setTimeout(() => location.reload(), 700);
-        } catch (e) { this.$dispatch("message", e.message); }
+          if (siteChange) await this.lireSite();
+          else this.$dispatch("message", "Enregistré.");
+          setTimeout(() => location.reload(), siteChange ? 1500 : 700);
+        } catch (e) { this.$dispatch("message", e.message); this.lecture = ""; }
+      },
+      async lireSite() {
+        this.lecture = "Lecture du site…";
+        const l = await api("POST", "/api/cabinets/" + c.siren + "/lire-site", {});
+        this.lecture = l.message + (l.avertissement ? " " + l.avertissement : "");
+        this.$dispatch("message", this.lecture);
       },
       nouvelleNote: "",
       async changer(statut) {

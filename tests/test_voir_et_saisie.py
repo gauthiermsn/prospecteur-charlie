@@ -11,7 +11,7 @@ from app.main import app
 
 def test_liens_de_recherche():
     liens = {l["court"]: l["url"] for l in liens_voir("SCP ALPHA", "notaire", "EXEMPLEVILLE")}
-    assert set(liens) == {"Google", "LinkedIn"}                         # pas de Doctolib hors santé
+    assert set(liens) == {"Google", "Google Maps", "LinkedIn"}          # pas de Doctolib hors santé
     assert parse_qs(urlsplit(liens["Google"]).query)["q"] == ["SCP ALPHA notaire EXEMPLEVILLE"]
     assert urlsplit(liens["LinkedIn"]).hostname == "www.linkedin.com"
     sante = {l["court"]: l["url"] for l in liens_voir("MONSIEUR PAUL HENRY", "médecin", "Exempleville",

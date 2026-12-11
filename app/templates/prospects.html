@@ -41,7 +41,7 @@
     <input class="champ" type="search" x-model="texte" placeholder="Rechercher un cabinet, une ville…" aria-label="Rechercher">
     <template x-for="f in filtres" :key="f.id">
       <button type="button" class="filtre" :class="{ actif: filtre === f.id }" :aria-pressed="filtre === f.id"
-              @click="filtre = f.id" x-text="f.libelle"></button>
+              @click="choisir(f.id)" x-text="libelle(f)"></button>
     </template>
   </div>
 
@@ -59,7 +59,8 @@
           <small class="signaux-ligne" x-text="c.signaux.join(' · ')"></small>
           <small class="liens-ligne" @click.stop>
             <template x-for="l in c.liens" :key="l.court">
-              <a :href="l.url" target="_blank" rel="noopener noreferrer" x-text="l.court" :title="l.libelle"></a>
+              <a :href="l.url" target="_blank" rel="noopener noreferrer" x-text="l.court" :title="l.libelle + ' (nouvel onglet)'"
+                 :class="{ 'lien-principal': l.principal }"></a>
             </template>
           </small>
         </div>
@@ -74,6 +75,12 @@
             <span :class="'fiab-' + c.email_couleur" x-text="'● ' + c.email_fiabilite"></span>
           </span>
           <span class="email" x-show="!c.email" x-text="c.etat_site === 'à chercher' || c.etat_site === 'trouvé' ? 'site pas encore lu' : 'e-mail non trouvé'"></span>
+          <form class="saisie-rapide" @click.stop @submit.prevent="coller(c, $event.target)">
+            <input class="champ champ-rapide" type="text" name="valeur" autocomplete="off" :disabled="c._occupe"
+                   placeholder="Coller tél., e-mail ou site ↵" :aria-label="'Compléter ' + c.nom">
+          </form>
+          <small class="etat-saisie" x-show="c._etat" x-text="c._etat"></small>
+          <small class="avertissement" x-show="c.avertissement_site" x-text="c.avertissement_site"></small>
         </div>
         <div class="col-contexte"><small x-text="c.contexte_court"></small></div>
         <div class="col-suivi" @click.stop>
@@ -110,7 +117,7 @@
   }
 
   function tableauProspects() {
-    const cabinets = window.CABINETS;
+    const cabinets = window.CABINETS.map(c => ({ ...c, _etat: "", _occupe: false }));
     const metiers = [...new Set(cabinets.map(c => c.metier))];
     return {
       cabinets: cabinets,
@@ -122,7 +129,42 @@
         ...[["Prescripteur", "Prescripteurs"], ["Client direct", "Clients directs"]].map(([t, pluriel]) =>
             ({ id: "type:" + t, libelle: pluriel + " · " + cabinets.filter(c => c.type === t).length })),
         { id: "verifie", libelle: "E-mail vérifié · " + cabinets.filter(c => c.email_verifie).length },
+        { id: "sans-tel", libelle: "Sans téléphone" },
       ],
+      // « Sans téléphone » : la liste est figée au clic, pour qu'une ligne complétée ne saute pas
+      sansTel: new Set(),
+      libelle(f) {
+        return f.id === "sans-tel" ? "Sans téléphone · " + this.cabinets.filter(c => !c.telephone).length : f.libelle;
+      },
+      choisir(id) {
+        if (id === "sans-tel") this.sansTel = new Set(this.cabinets.filter(c => !c.telephone).map(c => c.siren));
+        this.filtre = id;
+      },
+      async coller(c, formulaire) {
+        const champ = formulaire.elements.valeur;
+        const valeur = champ.value.trim();
+        if (!valeur) return;
+        c._occupe = true;
+        c._etat = "Enregistrement…";
+        try {
+          const r = await api("POST", "/api/cabinets/" + c.siren + "/saisie-rapide", { valeur: valeur });
+          Object.assign(c, r.ligne);
+          champ.value = "";
+          const noms = { telephone: "Téléphone", email: "E-mail", site: "Site" };
+          c._etat = "✓ " + noms[r.champ] + " enregistré.";
+          if (r.champ === "site") {
+            c._etat = "✓ Site enregistré. Lecture du site…";
+            const l = await api("POST", "/api/cabinets/" + c.siren + "/lire-site", {});
+            Object.assign(c, l.ligne);
+            c._etat = "✓ " + l.message;
+          }
+        } catch (e) {
+          c._etat = e.message;
+        } finally {
+          c._occupe = false;
+          this.$nextTick(() => champ.focus());
+        }
+      },
       compter(statut) { return this.cabinets.filter(c => c.suivi === statut).length; },
       get visibles() {
         const cherche = simplifier(this.texte.trim());
@@ -130,6 +172,7 @@
           if (this.filtre.startsWith("metier:") && c.metier !== this.filtre.slice(7)) return false;
           if (this.filtre.startsWith("type:") && c.type !== this.filtre.slice(5)) return false;
           if (this.filtre === "verifie" && !c.email_verifie) return false;
+          if (this.filtre === "sans-tel" && !this.sansTel.has(c.siren)) return false;
           if (!cherche) return true;
           return simplifier([c.nom, c.ville, c.metier, c.decideur, c.signaux.join(" ")].join(" ")).includes(cherche);
         });
