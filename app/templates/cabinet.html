@@ -135,6 +135,9 @@
         <a href="{{ fiche_registre }}" target="_blank" rel="noopener noreferrer">Fiche au registre officiel (annuaire des entreprises)</a>
         {% if f.site.url %}<a href="{{ f.site.url }}" target="_blank" rel="noopener noreferrer">Site du cabinet</a>{% endif %}
         <p>Registre lu le {{ f.lu_le[:10] }}. Chaque information indique sa source et sa date. Rien n'est inventé.</p>
+        {% if f.telephones | selectattr("source", "equalto", "OpenStreetMap") | list or f.site.source == "OpenStreetMap" %}
+        <p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© les contributeurs d'OpenStreetMap</a> (licence ODbL).</p>
+        {% endif %}
       </section>
     </div>
 

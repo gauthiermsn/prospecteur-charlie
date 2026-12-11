@@ -94,6 +94,7 @@ def classeur(connexion: sqlite3.Connection) -> bytes:
         "Sources : registre officiel (API Recherche d'entreprises de l'État), site de chaque cabinet,",
         "OpenStreetMap, et, si vous avez une clé, le moteur de recherche Serper et le vérificateur Reoon.",
         "Chaque information garde sa source et sa date (onglet Contacts).",
+        "Données OpenStreetMap : © les contributeurs d'OpenStreetMap (licence ODbL, openstreetmap.org/copyright).",
         "« non publiée » : l'information n'est pas publiée. Rien n'est inventé ni rédigé par une IA.",
         "Prospection entre professionnels uniquement. Au premier contact, indiquez d'où vient l'adresse",
         "(par exemple : « trouvée sur le site de votre cabinet ») et proposez de ne plus être recontacté.",

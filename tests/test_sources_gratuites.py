@@ -71,3 +71,30 @@ def test_domaine_inexistant_jamais_ouvert(tmp_path):
     assert tuple(site) == ("trouvé", "https://etude-durandal.fr/")
     assert set(demandes) == {"etude-durandal.fr"}
     assert bilan is not None
+
+
+def test_osm_instances_de_secours_dans_l_ordre():
+    """overpass-api.de saturé puis instance de secours qui calcule trop longtemps : la 3e répond."""
+    from app.sites import osm
+    assert osm.MIROIRS == ("https://overpass-api.de/api/interpreter", "https://ovp.dresel.systems/api/interpreter",
+                           "https://overpass.private.coffee/api/interpreter")
+    appels = []
+    lieu = {"type": "node", "id": 1, "lat": 50.0, "lon": 3.0,
+            "tags": {"name": "Étude Zorbalex", "office": "notary", "phone": "+33 3 20 00 00 01"}}
+
+    def repondre(requete):
+        appels.append(requete.url.host)
+        if requete.url.host == "overpass-api.de":
+            return httpx.Response(504)
+        if requete.url.host == "ovp.dresel.systems":
+            return httpx.Response(200, json={"elements": [], "remark": "runtime error: Query timed out"})
+        return httpx.Response(200, json={"elements": [lieu]})
+
+    temps = FauxTemps()
+
+    async def lire():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(repondre)) as client:
+            return await osm.lieux_de_la_zone(client, 50.0, 3.0, 10, temps.sommeil)
+    lieux = asyncio.run(lire())
+    assert appels == ["overpass-api.de", "ovp.dresel.systems", "overpass.private.coffee"]
+    assert [l.nom for l in lieux] == ["Étude Zorbalex"] and lieux[0].telephone == "03 20 00 00 01"

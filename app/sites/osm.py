@@ -12,6 +12,7 @@ User-Agent qui dit qui on est, et on patiente quand le serveur est chargé.
 """
 
 import asyncio
+import math
 from dataclasses import dataclass
 
 import httpx
@@ -24,14 +25,19 @@ import re
 from app.registre.geocodage import simplifier
 from app.sites.filtres import mots_forts, normaliser_url, raison_refus, similarite_noms
 
+# Instances publiques et gratuites listées sur wiki.openstreetmap.org/wiki/Overpass_API (vérifié le
+# 11/12/2026) : ovp.dresel.systems (4 requêtes en parallèle par adresse au plus, User-Agent demandé)
+# et overpass.private.coffee (sans limite annoncée). Une seule requête par recherche, jamais en parallèle.
 MIROIRS = (
     "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
+    "https://ovp.dresel.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
 )
 STATUTS_A_REESSAYER = frozenset({429, 500, 502, 503, 504})
-DELAI_SERVEUR = 90  # secondes accordées à Overpass pour calculer
-DELAI_HTTP = httpx.Timeout(connect=10.0, read=120.0, write=10.0, pool=10.0)
-TOURS = 3           # passages sur la liste des miroirs
+DELAI_SERVEUR = 180  # secondes accordées à Overpass pour calculer
+DELAI_HTTP = httpx.Timeout(connect=10.0, read=240.0, write=10.0, pool=10.0)
+TOURS = 2           # passages sur la liste des miroirs
+ATTRIBUTION = "© les contributeurs d'OpenStreetMap (licence ODbL)"
 ATTENTE = 5.0       # secondes avant le 2e essai, puis doublées à chaque essai (demandé par Overpass)
 
 # Rapprochement : nom assez proche ET point assez près de l'établissement
@@ -73,8 +79,14 @@ class LieuOSM:
 
 
 def requete_overpass(lat: float, lon: float, rayon_km: float) -> str:
-    """Tous les lieux des métiers visés qui ont un nom et un site OU un téléphone."""
-    autour = f"(around:{int(rayon_km * 1000)},{lat:.6f},{lon:.6f})"
+    """Tous les lieux des métiers visés qui ont un nom et un site OU un téléphone.
+
+    Un RECTANGLE autour du cercle (et non « around ») : bien plus rapide à calculer. Mesure du
+    11/12/2026 sur Toulouse (11,5 km) : « around » dépassait la limite de temps des instances de
+    secours, le rectangle répond en 62 s. Les coins en trop sont écartés au rapprochement (1,5 km)."""
+    dlat = rayon_km / 111.0
+    dlon = rayon_km / (111.0 * max(math.cos(math.radians(lat)), 0.01))
+    autour = f"({lat - dlat:.6f},{lon - dlon:.6f},{lat + dlat:.6f},{lon + dlon:.6f})"
     clauses = "".join(
         f'nwr{filtre}["name"]["{cle}"]{autour};'
         for filtre in FILTRES

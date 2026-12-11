@@ -157,3 +157,14 @@ def test_site_colle_qui_interdit_les_robots(client_banc):
 
 def test_lire_site_sans_site_saisi(client_banc):
     assert client_banc.post(f"/api/cabinets/{ALPHA}/lire-site", json={}).status_code == 400
+
+
+def test_mention_openstreetmap_sur_la_fiche(client_banc):
+    assert "contributeurs d'OpenStreetMap" not in client_banc.get(f"/cabinet/{ALPHA}").text.replace("&#39;", "'")
+    connexion = ouvrir_base(app.state.chemin_base)
+    connexion.execute("INSERT INTO telephones (siren, numero, type, source_url, lu_le, source) VALUES "
+                      "(?, '03 20 00 00 09', 'fixe', 'https://www.openstreetmap.org/node/1', '2026-12-11', 'OpenStreetMap')",
+                      (ALPHA,))
+    connexion.commit()
+    connexion.close()
+    assert "contributeurs d'OpenStreetMap" in client_banc.get(f"/cabinet/{ALPHA}").text.replace("&#39;", "'")

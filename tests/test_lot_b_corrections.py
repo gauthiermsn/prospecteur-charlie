@@ -27,7 +27,7 @@ class OverpassSurcharge(FauxAPI):
         self.appels_overpass = 0
 
     def __call__(self, requete):
-        if "overpass" in requete.url.host:
+        if requete.url.path.endswith("/interpreter"):   # overpass-api.de et instances de secours
             self.appels_overpass += 1
             if self.appels_overpass <= 6:          # tous les essais du premier passage
                 return httpx.Response(502, text="surchargé")
@@ -56,7 +56,7 @@ def test_osm_surcharge_puis_second_essai(client):
 def test_osm_toujours_indisponible(client):
     class Toujours(FauxAPI):
         def __call__(self, requete):
-            if "overpass" in requete.url.host:
+            if requete.url.path.endswith("/interpreter"):   # overpass-api.de et instances de secours
                 return httpx.Response(502, text="surchargé")
             return super().__call__(requete)
 

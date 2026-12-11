@@ -162,7 +162,8 @@ def test_overpass_page_d_erreur_passe_au_miroir_suivant(reponse):
 
 def test_requete_overpass_une_seule_pour_la_zone():
     texte = osm.requete_overpass(50.0, 3.0, 11.5)
-    assert "around:11500,50.000000,3.000000" in texte
+    # un rectangle autour du cercle (11,5 km : ± 0,1036° de latitude, ± 0,1612° de longitude à 50° N)
+    assert "around" not in texte and "(49.896396,2.838821,50.103604,3.161179)" in texte
     assert '"contact:website"' in texte and '["shop"="estate_agent"]' in texte
 
 
@@ -232,7 +233,7 @@ class FausseAPI:
         self.requetes_serper = []
 
     def __call__(self, requete):
-        if "overpass" in requete.url.host:
+        if requete.url.path.endswith("/interpreter"):   # overpass-api.de et instances de secours
             self.appels_overpass += 1
             assert "ProspecteurCharlie" in requete.headers["User-Agent"]
             if self.overpass_statut != 200:
