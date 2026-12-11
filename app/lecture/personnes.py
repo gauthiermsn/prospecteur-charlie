@@ -168,8 +168,19 @@ def est_un_titre(texte: str) -> bool:
     if not mots or len(mots) > 8 or texte.endswith((".", "!", "?")):
         return False
     plie = sans_accents(texte).lower()
+    if _PAS_UN_TITRE.search(plie):
+        return False
     minuscules = [m for m in plie.split()[1:] if m not in _CONNECTEURS and not re.match(r"^[ld]['’]", m)]
     return len(minuscules) <= 5 and bool(_ROLE.search(plie))
+
+
+# Une adresse (« 2 Av. du Président… ») ou une phrase (« La pharmacien réalise des tests »)
+# n'est pas un titre (test de Nantes, 11/12/2026).
+_PAS_UN_TITRE = re.compile(
+    r"\d|\b(?:av|avenue|rue|boulevard|bd|place|chemin|allee|quai|route|impasse|cours|square|"
+    r"zac|zone|technopole|parc|bp|cedex)\b\.?"
+    r"|\b(?:realise|realisent|propose|proposent|accompagne|accompagnent|effectue|effectuent|assure|"
+    r"assurent|permet|peut|peuvent|vous|nous|est|sont|offre|offrent)\b")
 
 
 def _mots_structure(domaine: str, nom_cabinet: str) -> set[str]:

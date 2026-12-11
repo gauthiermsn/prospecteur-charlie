@@ -459,3 +459,23 @@ def test_numero_du_prestataire_web_ignore():
     # Un numéro du cabinet placé après « Nous contacter » reste gardé
     assert C.telephones_de_la_page("<p>Site réalisé par Exemple.</p><h3>Nous contacter</h3><p>02 40 00 00 04</p>") \
         == ["02 40 00 00 04"]
+
+
+def test_fax_dans_le_texte_du_lien_tel():
+    """Test de Nantes : <a href="tel:…">Fax : 02 …</a> n'est pas un téléphone."""
+    page = ('<a href="tel:0240000001">Tél. : 02 40 00 00 01</a><br>'
+            '<a href="tel:0240000002">Fax : 02 40 00 00 02</a>')
+    assert C.telephones_de_la_page(page) == ["02 40 00 00 01"]
+
+
+def test_adresse_ou_phrase_pas_un_titre():
+    """Test de Nantes : « Technopôle Exemple — 2 Av. du Président… » et « Test Angine — La pharmacien
+    réalise des tests » ne sont pas des personnes."""
+    from app.lecture.personnes import est_un_titre, depuis_les_lignes
+    assert not est_un_titre("2 Av. du Président Pierre Exemple")
+    assert not est_un_titre("La pharmacien réalise des tests angine")
+    assert est_un_titre("Pharmacienne titulaire")
+    page = ("<div><h3>Test Angine</h3><p>La pharmacien réalise des tests angine</p></div>"
+            "<div><h3>Technopôle Exemple</h3><p>2 Av. du Président Pierre Exemple</p></div>"
+            "<div><h3>Hélène Zorvane</h3><p>Pharmacienne titulaire</p></div>")
+    assert [p.nom_complet for p in depuis_les_lignes(page, "https://x.test/")] == ["Hélène Zorvane"]

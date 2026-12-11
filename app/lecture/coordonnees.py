@@ -322,12 +322,18 @@ def chez_un_prestataire(avant: str) -> bool:
 def telephones_de_la_page(html: str) -> list[str]:
     """Numéros français (liens tel: compris), au format « 03 20 00 00 00 ». Les fax sont ignorés."""
     trouves: list[str] = []
+    fax: set[str] = set()   # un numéro présenté comme fax une seule fois est un fax partout
 
-    def ajouter(brut: str, avant: str = ""):
-        if _FAX.search(avant[-25:]) or chez_un_prestataire(avant):
-            return
+    def ajouter(brut: str, avant: str = "", texte_du_lien: str = ""):
         numero = normaliser_numero(brut)
-        if numero and numero not in trouves:
+        if not numero:
+            return
+        if _FAX.search(avant[-25:]) or re.search(r"(?i)\b(?:fax|t[ée]l[ée]copie)\b", texte_du_lien):
+            fax.add(numero)
+            return
+        if chez_un_prestataire(avant):
+            return
+        if numero not in trouves:
             trouves.append(numero)
 
     html = html or ""
@@ -335,11 +341,13 @@ def telephones_de_la_page(html: str) -> list[str]:
         return html_lib.unescape(re.sub(r"(?s)<[^>]+>", " ", morceau)).replace("\xa0", " ")
 
     for m in re.finditer(r'(?i)href\s*=\s*["\']\s*tel:([^"\'>]+)["\']', html):
-        ajouter(unquote(m.group(1)), en_texte(html[max(0, m.start() - 2000):m.start()]))
+        fin = html.find("</a>", m.end())
+        lien = en_texte(html[m.end():fin if 0 <= fin - m.end() < 300 else m.end()])
+        ajouter(unquote(m.group(1)), en_texte(html[max(0, m.start() - 2000):m.start()]), lien)
     texte = en_texte(retirer_code(html))
     for m in _TEL.finditer(texte):
         ajouter(m.group(0), texte[max(0, m.start() - 400):m.start()])
-    return trouves
+    return [n for n in trouves if n not in fax]
 
 
 # ---------- Téléphone d'une autre région ----------
