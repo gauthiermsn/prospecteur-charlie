@@ -207,3 +207,35 @@ officine dans une autre commune du département ; le téléphone affiché est ce
 pour la joindre, mais l'adresse du registre n'est plus la bonne).
 
 Lyon, Nantes, Angers et Vannes : 2e passage interrompu (mémoire de l'ordinateur presque pleine), à relancer.
+
+
+## Sources gratuites : mesure du gain (11/12/2026, lecture seule, base temporaire)
+
+Après : faux OSM et domaine deviné corrigés, devinette élargie (enseigne, nom commercial, sigle,
+dirigeants, .com, .notaires.fr, .avocat.fr, DNS d'abord), OpenStreetMap en rectangle avec instances
+de secours. Sans Serper ni Reoon, sans l'AFNIC.
+
+| Ville (150 cabinets) | Durée | Sites sûrs avant → après | Téléphones avant → après | E-mails avant → après |
+|---|---:|---:|---:|---:|
+| Toulouse 10 km | 6,0 min | 1 % → **6 (4 %)** | 22 % → **25 (17 %)** | 1 % → **1 (1 %)** |
+| Bordeaux 10 km | 5,9 min | 8 (5 %) → **12 (8 %)** | 28 (19 %) → **32 (21 %)** | 6 (4 %) → **7 (5 %)** |
+
+« Avant » : Toulouse = base du propriétaire après nettoyage (217 cabinets, autre tirage, OSM en panne) ;
+Bordeaux = 2e passage du jour. Overpass : overpass-api.de n'a pas répondu, l'instance de secours oui
+(une requête par ville). Sites sûrs par source : Toulouse 3 devinés + 3 OSM ; Bordeaux 7 devinés + 5 OSM.
+Téléphones OSM : 6 par ville. Les durées baissent (6 min contre 12 à 15) : OSM répond du premier coup.
+
+Contrôle à la source : 18 sites (9 par le SIREN, 5 par le nom + la rue, 3 trouvés par OSM avec le nom +
+le code postal ou le métier, adresse vérifiée) et les 12 téléphones OSM (nom, type et adresse du lieu lus
+sur openstreetmap.org). **Deux téléphones faux**, corrigés avant le compte rendu :
+- une pharmacie avait le numéro du cabinet dentaire voisin qui porte le même nom (celui de la rue) →
+  le type du lieu OSM doit correspondre au métier ;
+- une officine avait le numéro d'une autre officine dont le nom contient un nom de plus (autre
+  pharmacien) → les noms doivent se correspondre dans les deux sens.
+Rejouée sur les 12 cas réels, la règle corrigée écarte exactement ces 2 numéros et garde les 10 autres.
+Tableau ci-dessus : chiffres après correction (Bordeaux 33 → 32 téléphones ; à Toulouse, la pharmacie
+garde son numéro de l'Annuaire Santé).
+
+Limites : notaires, experts-comptables et courtiers restent bas (0 à 12 %) : leurs sites portent rarement
+un nom devinable et OSM les connaît peu. Le complément passe par les boutons Google / Google Maps et la
+saisie rapide du tableau.
