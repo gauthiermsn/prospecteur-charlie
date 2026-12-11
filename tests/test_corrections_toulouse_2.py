@@ -508,3 +508,9 @@ def test_site_d_une_autre_societe_douteux():
     pages[("espagnola.test", "/mentions-legales")] = html("SCP Espagnola RCS 900 000 301 ; filiale RCS 900 000 399")
     v = _verifier(pages, "https://espagnola.test/")
     assert v.statut == TROUVE and "SIREN" in v.raison
+    # SIRET puis SIREN du cabinet collés, éditeur = agence web (nettoyage du 11/12/2026) : pas un conflit
+    pages[("espagnola.test", "/mentions-legales")] = html(
+        "SELARL Espagnola, N° Siret : 900 000 301 00035 – 900 000 301 RCS Toulouse. "
+        "Editeur du site : AGENCE EXEMPLE SARL, immatriculée au RCS sous le n° 900 000 397 00035")
+    v = _verifier(pages, "https://espagnola.test/")
+    assert v.statut == TROUVE and "SIREN" in v.raison

@@ -100,8 +100,12 @@ def _rues(adresse: str) -> list[str]:
 
 
 def _siren_present(identite: Identite, texte: str) -> bool:
-    chiffres = re.sub(r"(?<=\d) (?=\d)", "", texte)        # « 900 000 101 » → « 900000101 »
-    return bool(re.search(rf"(?<!\d){identite.siren}(?:\d{{5}})?(?!\d)", chiffres))
+    # « 900 000 101 » accepté, sans coller deux numéros voisins (« SIRET … 00035 – SIREN … »,
+    # vu le 11/12/2026 : les chiffres collés ne formaient plus aucun SIREN).
+    if not identite.siren:
+        return False
+    motif = " ?".join(identite.siren)
+    return bool(re.search(rf"(?<!\d)(?<!\d ){motif}(?!\d)", texte))
 
 
 _SIREN_ETIQUETTE = re.compile(r"\b(?:siren|siret|rcs|r\.c\.s\.?|immatricul\w*)\b[^0-9]{0,40}((?:\d ?){9}(?:(?:\d ?){5})?)")

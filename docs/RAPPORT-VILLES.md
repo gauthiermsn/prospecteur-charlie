@@ -5,12 +5,14 @@ Règles en vigueur : celles du 11 décembre 2026 (preuve forte pour les sites, v
 
 ## Toulouse 10 km (base de Gauthier, 2e test du 9/12/2026)
 
-Mesure faite le 11/12/2026 sur une copie de la base, après un nettoyage **simulé** (pas encore appliqué)
+Mesure faite le 11/12/2026 sur une copie de la base, après un nettoyage simulé (appliqué ensuite, voir plus bas)
 et un nouveau rattachement à l'Annuaire Santé (61 requêtes).
 
 Nettoyage simulé : 15 sites « trouvés » revérifiés, **12 retirés** (3 renvoyaient vers une page refusée :
 site public, région, page de parking ; 4 noms sans mot fort ; 5 sans aucune preuve), 3 gardés (2 par le nom
 et le code postal, 1 par le SIREN sur les mentions légales). Retirés avec eux : 8 e-mails, 7 téléphones.
+
+**Appliqué le 11/12/2026** avec l'accord du propriétaire de la base (sauvegarde datée faite avant). Un 1er essai a retiré à tort un 13e site : ses mentions légales donnaient le SIRET puis le SIREN du cabinet côte à côte, et la règle collait les chiffres des deux numéros, donc ne reconnaissait plus le SIREN ; le SIREN de l'agence web (présentée comme « éditeur du site ») passait alors pour celui d'une autre société. Règle corrigée, test fictif ajouté, base remise depuis la sauvegarde et nettoyée à nouveau : 12 retirés, 3 gardés, comme la simulation.
 
 | Métier | Cabinets | Téléphone | E-mail | Site sûr | Décideur | Annuaire officiel |
 |---|---:|---:|---:|---:|---:|---:|
