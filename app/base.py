@@ -81,6 +81,19 @@ CREATE TABLE IF NOT EXISTS etablissements (
 );
 
 -- Enseignes et noms commerciaux du registre (pour mieux deviner le site), 11/12/2026
+-- Métiers ajoutés par le CGP (app/metiers_perso.py) ; supprimé = supprime_le rempli, gardé pour
+-- que les cabinets déjà trouvés gardent leur métier et leur groupe.
+CREATE TABLE IF NOT EXISTS metiers_perso (
+    cle TEXT PRIMARY KEY,
+    nom TEXT NOT NULL,
+    categorie TEXT NOT NULL UNIQUE,
+    groupe TEXT NOT NULL,
+    codes TEXT NOT NULL,
+    source TEXT NOT NULL,
+    cree_le TEXT NOT NULL,
+    supprime_le TEXT
+);
+
 CREATE TABLE IF NOT EXISTS noms_commerciaux (
     siren        TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
     nom          TEXT NOT NULL,

@@ -180,7 +180,7 @@ _TOUS_LES_GENRES = set().union(*GENRES.values())
 
 
 def genre_compatible(categorie: str | None, genre: str | None) -> bool:
-    if not categorie or not genre or genre not in _TOUS_LES_GENRES:
+    if not categorie or not genre or genre not in _TOUS_LES_GENRES or categorie not in GENRES:
         return True
     return genre in GENRES.get(categorie, set())
 

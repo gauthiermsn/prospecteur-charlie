@@ -16,3 +16,6 @@ def _isoler(tmp_path, monkeypatch):
     monkeypatch.setattr(keyring, "set_password", lambda service, nom, valeur: coffre.__setitem__((service, nom), valeur))
     monkeypatch.setattr(keyring, "delete_password", lambda service, nom: coffre.pop((service, nom), None))
     yield coffre
+    # Métiers ajoutés par le CGP : rangés dans des tables du module, oubliés après chaque test
+    from app.registre import metiers
+    metiers.oublier_perso()

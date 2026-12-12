@@ -87,7 +87,48 @@ CLIENTS_DIRECTS = frozenset({"médecin", "dentiste", "pharmacie", "ingénierie"}
 
 
 def type_cible(categorie: str) -> str:
-    return CLIENT_DIRECT if categorie in CLIENTS_DIRECTS else PRESCRIPTEUR
+    return CLIENT_DIRECT if categorie in CLIENTS_DIRECTS or categorie in _CLIENTS_PERSO else PRESCRIPTEUR
+
+
+# ---------- Métiers ajoutés par le CGP (12/12/2026, app/metiers_perso.py) ----------
+# Rangés dans les mêmes tables que les métiers fixes : registre, sélection, sites et fiches
+# les traitent sans cas particulier. Un métier supprimé reste connu (actif=False) pour que
+# les cabinets déjà trouvés gardent leur métier et leur groupe.
+
+@dataclass
+class MetierPerso:
+    cle: str
+    nom: str
+    categorie: str
+    groupe: str          # PRESCRIPTEUR ou CLIENT_DIRECT
+    codes: tuple[str, ...]
+    actif: bool = True
+
+
+PERSO: dict[str, MetierPerso] = {}
+_CLIENTS_PERSO: set[str] = set()
+
+
+def enregistrer_perso(m: MetierPerso, libelles_naf: dict[str, str] | None = None) -> None:
+    PERSO[m.cle] = m
+    FAMILLES[m.cle] = Famille(m.cle, m.nom, m.codes)
+    METIERS[m.cle] = (m.cle, m.categorie)
+    CATEGORIE_DIRECTE[m.cle] = m.categorie
+    if m.groupe == CLIENT_DIRECT:
+        _CLIENTS_PERSO.add(m.categorie)
+    for code in m.codes:
+        if code not in LIBELLES_NAF and libelles_naf and code in libelles_naf:
+            libelle = libelles_naf[code]
+            LIBELLES_NAF[code] = libelle[:1].lower() + libelle[1:]
+
+
+def oublier_perso() -> None:
+    for cle in list(PERSO):
+        FAMILLES.pop(cle, None)
+        METIERS.pop(cle, None)
+        CATEGORIE_DIRECTE.pop(cle, None)
+    PERSO.clear()
+    _CLIENTS_PERSO.clear()
 
 # Catégorie des cabinets d'une famille qui n'a pas besoin d'être triée
 CATEGORIE_DIRECTE = {

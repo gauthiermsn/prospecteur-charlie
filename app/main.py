@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app import base as B
-from app import cgp, prospects, reglages
+from app import cgp, metiers_perso, prospects, reglages
 from app.liens import liens_voir
 from app.contexte import NON_PUBLIE, fiche
 from app.moteur import Moteur, avancement
@@ -56,6 +56,7 @@ def chemin_base() -> Path:
 def base():
     connexion = B.ouvrir_base(chemin_base())
     try:
+        metiers_perso.charger(connexion)
         yield connexion
     finally:
         connexion.close()
@@ -98,7 +99,7 @@ def nouvelle_recherche(request: Request):
         r = reglages.lire_tout(connexion)
     specialites = r.get("specialites") or []
     cibles = [{"metier": c.metier, "nom": c.libelle, "groupe": c.groupe, "cochee": c.proposee,
-               "raison": ", ".join(c.raisons)} for c in cgp.cibles_proposees(specialites)]
+               "raison": ", ".join(c.raisons), "perso": c.perso} for c in cgp.cibles_proposees(specialites)]
     return afficher(
         request, "nouvelle_recherche.html", "recherche",
         site_cgp=r.get("site_cabinet") or "",
@@ -107,6 +108,37 @@ def nouvelle_recherche(request: Request):
         cibles=cibles, correspondance=cgp.CORRESPONDANCE, par_defaut=list(cgp.PAR_DEFAUT),
         en_cours=app.state.moteur.en_cours(),
     )
+
+
+# ---------- Métiers ajoutés par le CGP ----------
+
+@app.get("/api/activites")
+def activites_officielles(q: str = ""):
+    """Activités officielles (NAF) qui correspondent au mot tapé. Aucune requête sur internet."""
+    with base() as connexion:
+        return {"activites": metiers_perso.chercher_activites(connexion, q[:60])}
+
+
+@app.post("/api/metiers")
+def ajouter_metier(donnees: dict = Body(...)):
+    codes = donnees.get("codes")
+    with base() as connexion:
+        try:
+            m = metiers_perso.ajouter(connexion, str(donnees.get("nom") or ""),
+                                      codes if isinstance(codes, list) else [], str(donnees.get("groupe") or ""))
+        except metiers_perso.ErreurMetier as e:
+            return erreur(str(e))
+    return {"metier": metiers_perso.en_dict(m),
+            "cible": {"metier": m.cle, "nom": m.nom, "groupe": M.GROUPES[m.groupe], "cochee": True,
+                      "raison": "ajouté par vous", "perso": True}}
+
+
+@app.delete("/api/metiers/{cle}")
+def supprimer_metier(cle: str):
+    with base() as connexion:
+        if not metiers_perso.supprimer(connexion, cle):
+            return erreur("Métier inconnu.", 404)
+    return {"supprime": cle}
 
 
 @app.post("/api/cgp/lire")
@@ -205,7 +237,7 @@ def recherche_en_cours(request: Request, n: int | None = None):
         return RedirectResponse("/", status_code=303)
     with base() as connexion:
         etat = avancement(connexion, travail)
-    libelles = ", ".join(cgp.LIBELLES_CIBLES.get(m, m) for m in travail.metiers)
+    libelles = ", ".join(cgp.libelle_cible(m) for m in travail.metiers)
     return afficher(request, "recherche_en_cours.html", "recherche", etat=etat, libelles=libelles)
 
 
@@ -270,7 +302,7 @@ def fiche_cabinet(request: Request, siren: str):
         liens_personnes = {p.nom_affiche: liens_voir(f.nom, f.categorie, ville, personne=p.nom_affiche)
                            for p in f.personnes}
     return afficher(request, "cabinet.html", "prospects", f=f, suivi=suivi,
-                    metier=prospects.METIER_AFFICHE.get(f.categorie, f.categorie),
+                    metier=prospects.metier_affiche(f.categorie),
                     type_affiche=M.GROUPES_COURTS[f.type_cible],
                     refus=ligne["opposition_prospection"] == 1, fiche_registre=ligne["source_url"],
                     couleur=prospects.couleur, liens=liens, liens_personnes=liens_personnes, decideur=decideur,

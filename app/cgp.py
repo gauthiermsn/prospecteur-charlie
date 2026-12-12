@@ -77,6 +77,13 @@ class Cible:
     groupe: str                 # M.GROUPES : partenaires ou clients à démarcher
     proposee: bool = False
     raisons: list[str] = field(default_factory=list)   # spécialités du CGP qui la proposent
+    perso: bool = False         # métier ajouté par le CGP (app/metiers_perso.py)
+
+
+def libelle_cible(metier: str) -> str:
+    if metier in LIBELLES_CIBLES:
+        return LIBELLES_CIBLES[metier]
+    return M.PERSO[metier].nom if metier in M.PERSO else metier
 
 
 def groupe_du_metier(metier: str) -> str:
@@ -99,16 +106,21 @@ def specialites_dans_les_pages(pages: list[tuple[str, str]]) -> list[SpecialiteT
 def cibles_proposees(specialites: list[str] | tuple[str, ...]) -> list[Cible]:
     """Toutes les cibles possibles, celles proposées cochées avec leur raison."""
     cibles = {m: Cible(m, LIBELLES_CIBLES[m], groupe_du_metier(m)) for m in LIBELLES_CIBLES}
+    for m in M.PERSO.values():   # métiers ajoutés (chargés par metiers_perso.charger)
+        if m.actif:
+            cibles[m.cle] = Cible(m.cle, m.nom, M.GROUPES[m.groupe], perso=True)
     for specialite in specialites:
         for metier in CORRESPONDANCE.get(specialite, ()):
-            cibles[metier].proposee = True
-            cibles[metier].raisons.append(specialite.lower())
+            if metier in cibles:
+                cibles[metier].proposee = True
+                cibles[metier].raisons.append(specialite.lower())
     if not any(c.proposee for c in cibles.values()):
         for metier in PAR_DEFAUT:
             cibles[metier].proposee = True
             cibles[metier].raisons.append("proposition par défaut")
     ordre = {M.GROUPES[M.PRESCRIPTEUR]: 0, M.GROUPES[M.CLIENT_DIRECT]: 1}
-    return sorted(cibles.values(), key=lambda c: (ordre[c.groupe], not c.proposee, list(LIBELLES_CIBLES).index(c.metier)))
+    rang = {m: i for i, m in enumerate(cibles)}
+    return sorted(cibles.values(), key=lambda c: (ordre[c.groupe], not c.proposee, rang[c.metier]))
 
 
 @dataclass

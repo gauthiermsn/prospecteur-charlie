@@ -173,7 +173,7 @@ def rattacher(connexion: sqlite3.Connection, officiel: sqlite3.Connection | Path
     try:
         for cab in cabinets:
             bilan.cabinets += 1
-            utiles = SOURCES_PAR_CATEGORIE[cab["categorie"]]
+            utiles = SOURCES_PAR_CATEGORIE.get(cab["categorie"], ())
             bilan.manquants |= {s for s in utiles if s not in fichiers}
             # On ne remplace que ce que les sources reçues cette fois-ci savent redonner
             noms = [SOURCES[s].nom for s in utiles if s in fichiers]

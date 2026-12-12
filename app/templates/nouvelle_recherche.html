@@ -50,14 +50,55 @@
             <p class="etiquette-champ groupe-titre">{{ groupe.titre }}</p>
             <p class="aide groupe-explication">{{ groupe.explication }}</p>
             <template x-for='c in cibles.filter(c => c.groupe === {{ groupe.titre | tojson }})' :key="c.metier">
-              <button type="button" class="cible" :class="{ cochee: c.cochee }"
-                      :aria-pressed="c.cochee" @click="c.cochee = !c.cochee; estimer()">
-                <span x-text="(c.cochee ? '✓ ' : '') + c.nom"></span>
-                <small x-text="c.cochee ? (c.raison || 'ajouté') : 'ajouter'"></small>
-              </button>
+              <div class="cible-ligne">
+                <button type="button" class="cible" :class="{ cochee: c.cochee }"
+                        :aria-pressed="c.cochee" @click="c.cochee = !c.cochee; estimer()">
+                  <span x-text="(c.cochee ? '✓ ' : '') + c.nom"></span>
+                  <small x-text="c.cochee ? (c.raison || 'ajouté') : 'ajouter'"></small>
+                </button>
+                <button type="button" class="supprimer-cible" x-show="c.perso" @click="supprimerMetier(c)"
+                        :aria-label="'Supprimer le métier ' + c.nom" title="Supprimer ce métier">×</button>
+              </div>
             </template>
           </div>
         {% endfor %}
+      </div>
+
+      <!-- Métier ajouté par le CGP : activités officielles (NAF), gardé pour les prochaines recherches -->
+      <div class="ajout-metier">
+        <button type="button" class="bouton" x-show="!ajout.ouvert" @click="ouvrirAjout()">+ Ajouter un métier</button>
+        <form class="formulaire-ajout" x-show="ajout.ouvert" x-cloak @submit.prevent="ajouterMetier()">
+          <label class="etiquette-champ" for="mot-metier">Quel métier ?</label>
+          <input class="champ" id="mot-metier" type="text" x-model="ajout.mot" autocomplete="off"
+                 @input.debounce.300ms="chercherActivites()" placeholder="Ex. : vétérinaires, kinés, architectes">
+          <p class="aide" x-show="ajout.vide">Aucune activité officielle trouvée. Essayez un autre mot.</p>
+          <div class="activites" x-show="ajout.resultats.length">
+            <p class="aide">Activités officielles du registre : cochez celles qui correspondent.</p>
+            <template x-for="a in ajout.resultats" :key="a.code">
+              <label class="activite" :class="{ prise: a.deja }">
+                <input type="checkbox" :value="a.code" x-model="ajout.codes" :disabled="!!a.deja"
+                       @change="if (a.ancien && $event.target.checked) { ajout.nom = a.ancien; ajout._nomAuto = false; }">
+                <span><span x-text="a.libelle"></span>
+                  <small class="aide" x-text="a.code + (a.deja ? ' · déjà dans « ' + a.deja + ' »' : '')
+                                               + (a.ancien ? ' · était dans « ' + a.ancien + ' » (supprimé)' : '')"></small></span>
+              </label>
+            </template>
+          </div>
+          <div x-show="ajout.codes.length">
+            <label class="etiquette-champ" for="nom-metier">Nom affiché</label>
+            <input class="champ" id="nom-metier" type="text" x-model="ajout.nom" maxlength="60" placeholder="Ex. : Vétérinaires">
+            <p class="etiquette-champ">Ce métier…</p>
+            <label class="choix-groupe"><input type="radio" name="groupe-metier" value="prescripteur" x-model="ajout.groupe">
+              vous envoie des clients <small class="aide">(partenaire)</small></label>
+            <label class="choix-groupe"><input type="radio" name="groupe-metier" value="client direct" x-model="ajout.groupe">
+              devient votre client <small class="aide">(client à démarcher)</small></label>
+          </div>
+          <div class="boutons">
+            <button class="bouton bouton-plein" type="submit" :disabled="!ajout.codes.length || ajout.envoi">Ajouter</button>
+            <button class="bouton" type="button" @click="fermerAjout()">Annuler</button>
+          </div>
+          <p class="aide">Professionnels seulement, jamais de particuliers. Gardé pour vos prochaines recherches.</p>
+        </form>
       </div>
     </section>
 
@@ -155,6 +196,51 @@
         } finally {
           this.lecture = false;
         }
+      },
+      // ---------- Métiers ajoutés ----------
+      ajout: { ouvert: false, mot: "", resultats: [], codes: [], nom: "", groupe: "", vide: false, envoi: false },
+      ouvrirAjout() {
+        this.ajout = { ouvert: true, mot: "", resultats: [], codes: [], nom: "", groupe: "", vide: false, envoi: false };
+        this.$nextTick(() => document.getElementById("mot-metier").focus());
+      },
+      fermerAjout() { this.ajout.ouvert = false; },
+      async chercherActivites() {
+        const mot = this.ajout.mot.trim();
+        if (mot.length < 3) { this.ajout.resultats = []; this.ajout.vide = false; return; }
+        try {
+          const r = await api("GET", "/api/activites?" + new URLSearchParams({ q: mot }));
+          if (mot !== this.ajout.mot.trim()) return;          // une frappe plus récente
+          this.ajout.resultats = r.activites;
+          this.ajout.codes = this.ajout.codes.filter(c => r.activites.some(a => a.code === c && !a.deja));
+          this.ajout.vide = !r.activites.length;
+          if (!this.ajout.nom || this.ajout._nomAuto) {
+            this.ajout.nom = mot.charAt(0).toUpperCase() + mot.slice(1);
+            this.ajout._nomAuto = true;
+          }
+        } catch (e) { this.$dispatch("message", e.message); }
+      },
+      async ajouterMetier() {
+        if (!this.ajout.groupe) { this.$dispatch("message", "Dites s'il vous envoie des clients ou s'il devient votre client."); return; }
+        this.ajout.envoi = true;
+        try {
+          const r = await api("POST", "/api/metiers", { nom: this.ajout.nom, codes: this.ajout.codes, groupe: this.ajout.groupe });
+          this.cibles.push(r.cible);
+          this.ajout.ouvert = false;
+          this.$dispatch("message", "« " + r.cible.nom + " » ajouté et coché. Gardé pour vos prochaines recherches.");
+          this.estimer();
+        } catch (e) {
+          this.$dispatch("message", e.message);
+        } finally {
+          this.ajout.envoi = false;
+        }
+      },
+      async supprimerMetier(c) {
+        if (!confirm("Supprimer le métier « " + c.nom + " » de vos cibles ? Les cabinets déjà trouvés restent dans Mes prospects.")) return;
+        try {
+          await api("DELETE", "/api/metiers/" + encodeURIComponent(c.metier));
+          this.cibles = this.cibles.filter(x => x.metier !== c.metier);
+          this.estimer();
+        } catch (e) { this.$dispatch("message", e.message); }
       },
       get metiersCoches() { return this.cibles.filter(c => c.cochee).map(c => c.metier); },
       // Estimation au registre, une demi-seconde après le dernier changement

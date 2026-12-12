@@ -33,6 +33,16 @@ MOIS_SANS_SUITE = 6
 METIER_AFFICHE = {M.METIERS[cle][1]: libelle for cle, libelle in LIBELLES_CIBLES.items()}
 METIER_AFFICHE.update({"autre juridique": "Autres juridiques", "inconnu": "Juridique (à confirmer)"})
 
+
+def metier_affiche(categorie: str) -> str:
+    """Libellé du métier : cibles fixes, puis métiers ajoutés par le CGP (même supprimés)."""
+    if categorie in METIER_AFFICHE:
+        return METIER_AFFICHE[categorie]
+    for m in M.PERSO.values():
+        if m.categorie == categorie:
+            return m.nom
+    return (categorie or "").capitalize()
+
 # Couleur de la fiabilité d'un e-mail : ok (vert), attention (jaune), danger (rouge)
 COULEURS = {"vérifiée": "ok", "publiée": "ok", "générale": "attention", "déduite": "attention",
             "risquée": "attention", "invalide": "danger"}
@@ -129,7 +139,7 @@ def liste(connexion: sqlite3.Connection, aujourdhui: date | None = None, siren: 
         resultat.append({
             "siren": siren,
             "nom": l["nom"],
-            "metier": METIER_AFFICHE.get(l["categorie"], l["categorie"].capitalize()),
+            "metier": metier_affiche(l["categorie"]),
             "type": M.GROUPES_COURTS[type_cible],
             "ville": (l["commune"] or "").title(),
             "distance_km": round(distance, 1) if distance is not None else None,

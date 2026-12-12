@@ -665,3 +665,17 @@ textarea.champ { resize: vertical; min-height: 70px; }
 }
 .groupe-explication { margin: -4px 0 6px; }
 .groupe-titre { color: var(--accent); font-weight: 600; margin-top: 6px; }
+
+/* Écran 1 : métiers ajoutés par le CGP (12/12/2026) */
+.cible-ligne { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
+.cible-ligne .cible { flex: 1; min-width: 0; }
+.supprimer-cible { flex: none; width: 34px; border-radius: 10px; border: 1px solid var(--bordure);
+  background: transparent; color: var(--secondaire); font-size: 18px; cursor: pointer; }
+.supprimer-cible:hover, .supprimer-cible:focus-visible { color: var(--ambre); border-color: var(--ambre); }
+.ajout-metier { margin-top: 14px; }
+.formulaire-ajout { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--bordure); padding-top: 12px; }
+.activites { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.activite, .choix-groupe { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+.activite input, .choix-groupe input { margin-top: 3px; accent-color: var(--accent); }
+.activite.prise { opacity: .55; cursor: default; }
+.activite small { display: block; }

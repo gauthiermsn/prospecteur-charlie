@@ -24,6 +24,7 @@ from pathlib import Path
 
 import httpx
 
+from app import metiers_perso
 from app.base import ouvrir_base
 from app.emails import reoon
 from app.emails.verification import verifier_emails
@@ -149,6 +150,7 @@ class Moteur:
         boucle = asyncio.new_event_loop()
         travail._boucle = boucle
         connexion = ouvrir_base(chemin_base)
+        metiers_perso.charger(connexion)   # métiers ajoutés par le CGP
         try:
             travail._tache = boucle.create_task(_derouler(travail, connexion, dependances))
             if travail._arret_demande:
