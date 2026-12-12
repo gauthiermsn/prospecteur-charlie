@@ -175,6 +175,12 @@ L'application garde la source et la date sur chaque information reprise.
     chaque mois (CSV).
     https://www.data.gouv.fr/datasets/annuaire-des-avocats-de-france
 
+Copiée dans ce dépôt (app/registre/naf2008.json, lue le 12 décembre 2026) :
+  - Nomenclature d'activités française NAF rév. 2 (2008), niveau 5 (732 sous-classes),
+    INSEE, fichier « naf2008_liste_n5.xls », Licence Ouverte. Sert à proposer les
+    activités officielles quand le CGP ajoute un métier.
+    https://www.insee.fr/fr/information/2120875
+
 Licence Ouverte / Open Licence version 1.0 (Etalab) :
   - Référentiel FINESS (t_finess), Atlasanté (agences régionales de santé), données
     FINESS, fichier « t-finess.csv » du 19 mai 2026.

@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app import base as B
-from app import cgp, metiers_perso, prospects, reglages
+from app import cgp, metiers_perso, prospects, reglages, specialites_perso
 from app.liens import liens_voir
 from app.contexte import NON_PUBLIE, fiche
 from app.moteur import Moteur, avancement
@@ -97,17 +97,45 @@ def _dep(nom: str):
 def nouvelle_recherche(request: Request):
     with base() as connexion:
         r = reglages.lire_tout(connexion)
-    specialites = r.get("specialites") or []
+        mes_specialites = specialites_perso.lister(connexion)
+        correspondance = specialites_perso.correspondance(connexion)
+    specialites = [n for n in r.get("specialites") or [] if n in correspondance]
     cibles = [{"metier": c.metier, "nom": c.libelle, "groupe": c.groupe, "cochee": c.proposee,
-               "raison": ", ".join(c.raisons), "perso": c.perso} for c in cgp.cibles_proposees(specialites)]
+               "raison": ", ".join(c.raisons), "perso": c.perso}
+              for c in cgp.cibles_proposees(specialites, correspondance)]
     return afficher(
         request, "nouvelle_recherche.html", "recherche",
         site_cgp=r.get("site_cabinet") or "",
         ville=r.get("derniere_ville") or r.get("ville_cabinet") or "",
-        specialites=[{"nom": n, "cochee": n in specialites} for n in cgp.NOMS_SPECIALITES],
-        cibles=cibles, correspondance=cgp.CORRESPONDANCE, par_defaut=list(cgp.PAR_DEFAUT),
+        specialites=[{"nom": n, "cochee": n in specialites, "perso": False} for n in cgp.NOMS_SPECIALITES]
+                    + [{"nom": s["nom"], "cochee": s["nom"] in specialites, "perso": True, "id": s["id"]}
+                       for s in mes_specialites],
+        cibles=cibles, correspondance=correspondance, par_defaut=list(cgp.PAR_DEFAUT),
         en_cours=app.state.moteur.en_cours(),
     )
+
+
+# ---------- Spécialités ajoutées par le CGP ----------
+
+@app.post("/api/mes-specialites")
+def ajouter_specialite(donnees: dict = Body(...)):
+    cibles = donnees.get("cibles")
+    with base() as connexion:
+        try:
+            s = specialites_perso.ajouter(connexion, str(donnees.get("nom") or ""),
+                                          cibles if isinstance(cibles, list) else [])
+        except specialites_perso.ErreurSpecialite as e:
+            return erreur(str(e))
+    return {"specialite": s}
+
+
+@app.delete("/api/mes-specialites/{identifiant}")
+def supprimer_specialite(identifiant: int):
+    with base() as connexion:
+        nom = specialites_perso.supprimer(connexion, identifiant)
+        if nom is None:
+            return erreur("Spécialité inconnue.", 404)
+    return {"supprime": nom}
 
 
 # ---------- Métiers ajoutés par le CGP ----------
@@ -157,8 +185,9 @@ async def lire_site_du_cgp(donnees: dict = Body(...)):
 
 @app.post("/api/specialites")
 def enregistrer_specialites(donnees: dict = Body(...)):
-    noms = [n for n in donnees.get("specialites") or [] if n in cgp.NOMS_SPECIALITES]
     with base() as connexion:
+        connues = set(cgp.NOMS_SPECIALITES) | set(specialites_perso.noms(connexion))
+        noms = [n for n in donnees.get("specialites") or [] if n in connues]
         reglages.ecrire(connexion, "specialites", json.dumps(noms, ensure_ascii=False))
     return {"specialites": noms}
 

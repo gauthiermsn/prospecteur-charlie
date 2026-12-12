@@ -94,6 +94,14 @@ CREATE TABLE IF NOT EXISTS metiers_perso (
     supprime_le TEXT
 );
 
+-- Spécialités ajoutées par le CGP et les cibles qu'il a cochées (app/specialites_perso.py)
+CREATE TABLE IF NOT EXISTS specialites_perso (
+    id INTEGER PRIMARY KEY,
+    nom TEXT NOT NULL UNIQUE,
+    cibles TEXT NOT NULL,
+    cree_le TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS noms_commerciaux (
     siren        TEXT NOT NULL REFERENCES cabinets(siren) ON DELETE CASCADE,
     nom          TEXT NOT NULL,

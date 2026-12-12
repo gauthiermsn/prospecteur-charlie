@@ -679,3 +679,10 @@ textarea.champ { resize: vertical; min-height: 70px; }
 .activite input, .choix-groupe input { margin-top: 3px; accent-color: var(--accent); }
 .activite.prise { opacity: .55; cursor: default; }
 .activite small { display: block; }
+
+/* Écran 1 : spécialités ajoutées par le CGP */
+.pastille-ligne { display: inline-flex; align-items: stretch; gap: 3px; max-width: 100%; }
+.pastille.perso { border-style: dashed; }
+.supprimer-pastille { border: 1px solid var(--bordure); border-radius: 8px; background: transparent;
+  color: var(--secondaire); cursor: pointer; padding: 0 8px; font-size: 15px; }
+.supprimer-pastille:hover, .supprimer-pastille:focus-visible { color: var(--ambre); border-color: var(--ambre); }

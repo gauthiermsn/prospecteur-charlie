@@ -33,10 +33,39 @@
       <p class="etiquette-champ">Vos spécialités <span x-show="repere" x-cloak>· repérées sur votre site</span></p>
       <div class="pastilles">
         <template x-for="s in specialites" :key="s.nom">
-          <button type="button" class="pastille" :class="{ cochee: s.cochee }" :title="s.extrait || ''"
-                  :aria-pressed="s.cochee" @click="s.cochee = !s.cochee; proposer(); enregistrerSpecialites()"
-                  x-text="(s.cochee ? '✓ ' : '+ ') + s.nom"></button>
+          <span class="pastille-ligne">
+            <button type="button" class="pastille" :class="{ cochee: s.cochee, perso: s.perso }"
+                    :title="s.perso ? 'Propose : ' + nomsCibles(s.nom) : (s.extrait || '')"
+                    :aria-pressed="s.cochee" @click="s.cochee = !s.cochee; proposer(); enregistrerSpecialites()"
+                    x-text="(s.cochee ? '✓ ' : '+ ') + s.nom"></button>
+            <button type="button" class="supprimer-pastille" x-show="s.perso" @click="supprimerSpecialite(s)"
+                    :aria-label="'Supprimer la spécialité ' + s.nom" title="Supprimer cette spécialité">×</button>
+          </span>
         </template>
+      </div>
+
+      <!-- Spécialité ajoutée par le CGP : il coche lui-même les cibles qui vont avec -->
+      <div class="ajout-metier">
+        <button type="button" class="bouton" x-show="!ajoutSpe.ouvert" @click="ouvrirAjoutSpe()">+ Ajouter une spécialité</button>
+        <form class="formulaire-ajout" x-show="ajoutSpe.ouvert" x-cloak @submit.prevent="ajouterSpecialite()">
+          <label class="etiquette-champ" for="nom-specialite">Nom de la spécialité</label>
+          <input class="champ" id="nom-specialite" type="text" x-model="ajoutSpe.nom" maxlength="40" autocomplete="off"
+                 placeholder="Ex. : Viticulteurs, Sportifs de haut niveau">
+          <p class="etiquette-champ">Cibles qui vont avec</p>
+          <div class="activites">
+            <template x-for="c in cibles" :key="c.metier">
+              <label class="activite">
+                <input type="checkbox" :value="c.metier" x-model="ajoutSpe.cibles">
+                <span x-text="c.nom"></span>
+              </label>
+            </template>
+          </div>
+          <div class="boutons">
+            <button class="bouton bouton-plein" type="submit" :disabled="!ajoutSpe.nom.trim() || !ajoutSpe.cibles.length || ajoutSpe.envoi">Ajouter</button>
+            <button class="bouton" type="button" @click="ajoutSpe.ouvert = false">Annuler</button>
+          </div>
+          <p class="aide">Gardée pour vos prochaines recherches. Cochée, elle propose ces cibles.</p>
+        </form>
       </div>
       <p class="aide pousse-bas">Pas de site ? Cochez vos spécialités à la main. Elles proposent les cibles.</p>
     </section>
@@ -185,7 +214,10 @@
         try {
           const r = await api("POST", "/api/cgp/lire", { url: this.site });
           const trouvees = Object.fromEntries(r.specialites.map(s => [s.nom, s.extrait]));
-          for (const s of this.specialites) { s.cochee = s.nom in trouvees; s.extrait = trouvees[s.nom] || ""; }
+          for (const s of this.specialites) {
+            if (s.perso) continue;            // spécialité ajoutée : jamais repérée sur le site, on n'y touche pas
+            s.cochee = s.nom in trouvees; s.extrait = trouvees[s.nom] || "";
+          }
           this.repere = true;
           this.proposer();
           this.$dispatch("message", r.specialites.length
@@ -197,6 +229,41 @@
           this.lecture = false;
         }
       },
+      // ---------- Spécialités ajoutées ----------
+      ajoutSpe: { ouvert: false, nom: "", cibles: [], envoi: false },
+      ouvrirAjoutSpe() {
+        this.ajoutSpe = { ouvert: true, nom: "", cibles: [], envoi: false };
+        this.$nextTick(() => document.getElementById("nom-specialite").focus());
+      },
+      nomsCibles(nom) {
+        return (d.correspondance[nom] || []).map(m => (this.cibles.find(c => c.metier === m) || {}).nom).filter(Boolean).join(", ");
+      },
+      async ajouterSpecialite() {
+        this.ajoutSpe.envoi = true;
+        try {
+          const r = await api("POST", "/api/mes-specialites", { nom: this.ajoutSpe.nom, cibles: this.ajoutSpe.cibles });
+          d.correspondance[r.specialite.nom] = r.specialite.cibles;
+          this.specialites.push({ nom: r.specialite.nom, cochee: true, perso: true, id: r.specialite.id, extrait: "" });
+          this.ajoutSpe.ouvert = false;
+          this.proposer();
+          this.enregistrerSpecialites();
+          this.$dispatch("message", "« " + r.specialite.nom + " » ajoutée et cochée : ses cibles sont proposées.");
+        } catch (e) {
+          this.$dispatch("message", e.message);
+        } finally {
+          this.ajoutSpe.envoi = false;
+        }
+      },
+      async supprimerSpecialite(s) {
+        if (!confirm("Supprimer la spécialité « " + s.nom + " » ?")) return;
+        try {
+          await api("DELETE", "/api/mes-specialites/" + s.id);
+          this.specialites = this.specialites.filter(x => x !== s);
+          delete d.correspondance[s.nom];
+          if (s.cochee) { this.proposer(); this.enregistrerSpecialites(); }
+        } catch (e) { this.$dispatch("message", e.message); }
+      },
+
       // ---------- Métiers ajoutés ----------
       ajout: { ouvert: false, mot: "", resultats: [], codes: [], nom: "", groupe: "", vide: false, envoi: false },
       ouvrirAjout() {

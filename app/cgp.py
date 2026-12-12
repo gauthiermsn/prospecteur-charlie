@@ -103,14 +103,19 @@ def specialites_dans_les_pages(pages: list[tuple[str, str]]) -> list[SpecialiteT
     return [trouvees[n] for n in NOMS_SPECIALITES if n in trouvees]
 
 
-def cibles_proposees(specialites: list[str] | tuple[str, ...]) -> list[Cible]:
-    """Toutes les cibles possibles, celles proposées cochées avec leur raison."""
+def cibles_proposees(specialites: list[str] | tuple[str, ...],
+                     correspondance: dict[str, tuple[str, ...]] | None = None) -> list[Cible]:
+    """Toutes les cibles possibles, celles proposées cochées avec leur raison.
+
+    `correspondance` : table spécialité → cibles (par défaut CORRESPONDANCE ; avec les
+    spécialités ajoutées par le CGP : specialites_perso.correspondance)."""
+    correspondance = CORRESPONDANCE if correspondance is None else correspondance
     cibles = {m: Cible(m, LIBELLES_CIBLES[m], groupe_du_metier(m)) for m in LIBELLES_CIBLES}
     for m in M.PERSO.values():   # métiers ajoutés (chargés par metiers_perso.charger)
         if m.actif:
             cibles[m.cle] = Cible(m.cle, m.nom, M.GROUPES[m.groupe], perso=True)
     for specialite in specialites:
-        for metier in CORRESPONDANCE.get(specialite, ()):
+        for metier in correspondance.get(specialite, ()):
             if metier in cibles:
                 cibles[metier].proposee = True
                 cibles[metier].raisons.append(specialite.lower())
