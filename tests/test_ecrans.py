@@ -132,7 +132,7 @@ def test_prospects_et_fiche_sur_le_banc(client_banc):
     alpha = next(c for c in donnees if c["siren"] == "900000601")
     assert alpha["decideur"] == "Claire DUPONT" and alpha["telephone"] == "03 20 11 22 33"
     assert alpha["email"] == "c.dupont@etude-alpha.test" and alpha["email_fiabilite"] == "publiée"
-    assert alpha["type"] == "Prescripteur" and {c["type"] for c in donnees} == {"Prescripteur", "Client direct"}
+    assert alpha["type"] == "Partenaire" and {c["type"] for c in donnees} == {"Partenaire", "Client à démarcher"}
     assert "aucun conseiller en patrimoine cité" not in alpha["signaux"] and "succession" in alpha["signaux"]
     fiche = client_banc.get("/cabinet/900000601").text
     assert "SCP ALPHA" in fiche and "Contexte" in fiche and "non publiée" in fiche

@@ -74,14 +74,14 @@ class SpecialiteTrouvee:
 class Cible:
     metier: str                 # clé de METIERS
     libelle: str
-    groupe: str                 # Prescripteurs ou Clients directs
+    groupe: str                 # M.GROUPES : partenaires ou clients à démarcher
     proposee: bool = False
     raisons: list[str] = field(default_factory=list)   # spécialités du CGP qui la proposent
 
 
 def groupe_du_metier(metier: str) -> str:
     categorie = M.METIERS[metier][1]
-    return "Clients directs" if M.type_cible(categorie) == M.CLIENT_DIRECT else "Prescripteurs"
+    return M.GROUPES[M.type_cible(categorie)]
 
 
 def specialites_dans_les_pages(pages: list[tuple[str, str]]) -> list[SpecialiteTrouvee]:
@@ -107,7 +107,7 @@ def cibles_proposees(specialites: list[str] | tuple[str, ...]) -> list[Cible]:
         for metier in PAR_DEFAUT:
             cibles[metier].proposee = True
             cibles[metier].raisons.append("proposition par défaut")
-    ordre = {"Prescripteurs": 0, "Clients directs": 1}
+    ordre = {M.GROUPES[M.PRESCRIPTEUR]: 0, M.GROUPES[M.CLIENT_DIRECT]: 1}
     return sorted(cibles.values(), key=lambda c: (ordre[c.groupe], not c.proposee, list(LIBELLES_CIBLES).index(c.metier)))
 
 

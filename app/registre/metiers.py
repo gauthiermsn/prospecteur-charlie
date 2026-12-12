@@ -73,6 +73,16 @@ METIERS = {
 # Deux sortes de cibles : ceux qui recommandent le CGP, et ceux qui peuvent devenir ses clients.
 # Toujours des professionnels, jamais des particuliers.
 PRESCRIPTEUR, CLIENT_DIRECT = "prescripteur", "client direct"
+# Libellés affichés (décision de Gauthier, 12/12/2026), en un seul endroit : écrans, filtres, export.
+GROUPES = {
+    PRESCRIPTEUR: "Partenaires qui vous envoient des clients",
+    CLIENT_DIRECT: "Clients à démarcher",
+}
+GROUPES_COURTS = {PRESCRIPTEUR: "Partenaire", CLIENT_DIRECT: "Client à démarcher"}
+EXPLICATIONS = {
+    PRESCRIPTEUR: "Ils conseillent vos futurs clients et peuvent vous les recommander : notaires, experts-comptables…",
+    CLIENT_DIRECT: "Des professionnels que vous contactez directement pour leur propre patrimoine.",
+}
 CLIENTS_DIRECTS = frozenset({"médecin", "dentiste", "pharmacie", "ingénierie"})
 
 

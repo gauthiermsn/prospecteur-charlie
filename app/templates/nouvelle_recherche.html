@@ -45,10 +45,11 @@
     <section class="panneau">
       <h2 class="panneau-titre">2 · Vos cibles <small>selon vos spécialités</small></h2>
       <div class="cibles">
-        <template x-for="groupe in ['Prescripteurs', 'Clients directs']" :key="groupe">
+        {% for groupe in GROUPES %}
           <div class="cibles">
-            <p class="etiquette-champ" x-text="groupe"></p>
-            <template x-for="c in cibles.filter(c => c.groupe === groupe)" :key="c.metier">
+            <p class="etiquette-champ groupe-titre">{{ groupe.titre }}</p>
+            <p class="aide groupe-explication">{{ groupe.explication }}</p>
+            <template x-for='c in cibles.filter(c => c.groupe === {{ groupe.titre | tojson }})' :key="c.metier">
               <button type="button" class="cible" :class="{ cochee: c.cochee }"
                       :aria-pressed="c.cochee" @click="c.cochee = !c.cochee; estimer()">
                 <span x-text="(c.cochee ? '✓ ' : '') + c.nom"></span>
@@ -56,7 +57,7 @@
               </button>
             </template>
           </div>
-        </template>
+        {% endfor %}
       </div>
     </section>
 

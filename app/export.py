@@ -21,7 +21,7 @@ ENTETE = PatternFill("solid", fgColor="0D1C15")
 TEXTE_ENTETE = Font(bold=True, color="EEF5F1")
 
 COLONNES_PROSPECTS = (
-    ("Cabinet", 34), ("SIREN", 12), ("Métier", 18), ("Type", 14), ("Ville", 18), ("Distance (km)", 12),
+    ("Cabinet", 34), ("SIREN", 12), ("Métier", 18), ("Groupe", 20), ("Ville", 18), ("Distance (km)", 12),
     ("Décideur", 22), ("Titre", 24), ("Téléphone", 16), ("E-mail", 32), ("Fiabilité de l'e-mail", 22),
     ("Site", 32), ("Signaux", 36), ("Contexte", 28), ("Créé le", 12), ("Effectif", 22),
     ("Chiffre d'affaires", 18), ("Suivi", 14), ("Date du RDV", 16), ("Notes", 50), ("Source du registre", 30),

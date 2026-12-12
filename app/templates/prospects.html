@@ -5,6 +5,7 @@
 <script>
   window.CABINETS = {{ cabinets | tojson }};
   window.STATUTS = {{ STATUTS | tojson }};
+  window.GROUPES = {{ GROUPES | tojson }};
 </script>
 
 <div x-data="tableauProspects()">
@@ -126,8 +127,8 @@
       filtres: [
         { id: "tous", libelle: "Tous · " + cabinets.length },
         ...metiers.map(m => ({ id: "metier:" + m, libelle: m + " · " + cabinets.filter(c => c.metier === m).length })),
-        ...[["Prescripteur", "Prescripteurs"], ["Client direct", "Clients directs"]].map(([t, pluriel]) =>
-            ({ id: "type:" + t, libelle: pluriel + " · " + cabinets.filter(c => c.type === t).length })),
+        ...window.GROUPES.map(g =>
+            ({ id: "type:" + g.court, libelle: g.titre + " · " + cabinets.filter(c => c.type === g.court).length })),
         { id: "verifie", libelle: "E-mail vérifié · " + cabinets.filter(c => c.email_verifie).length },
         { id: "sans-tel", libelle: "Sans téléphone" },
       ],

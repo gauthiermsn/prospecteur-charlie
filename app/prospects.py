@@ -130,7 +130,7 @@ def liste(connexion: sqlite3.Connection, aujourdhui: date | None = None, siren: 
             "siren": siren,
             "nom": l["nom"],
             "metier": METIER_AFFICHE.get(l["categorie"], l["categorie"].capitalize()),
-            "type": "Client direct" if type_cible == M.CLIENT_DIRECT else "Prescripteur",
+            "type": M.GROUPES_COURTS[type_cible],
             "ville": (l["commune"] or "").title(),
             "distance_km": round(distance, 1) if distance is not None else None,
             "signaux": signaux,

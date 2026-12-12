@@ -37,6 +37,9 @@ HOTES_LOCAUX = {"127.0.0.1", "localhost", "testserver"}
 app = FastAPI(title="Prospecteur Charlie", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=DOSSIER / "static"), name="static")
 templates = Jinja2Templates(directory=DOSSIER / "templates")
+# Les deux groupes de cibles, libellés en un seul endroit (app/registre/metiers.py)
+templates.env.globals["GROUPES"] = [{"titre": M.GROUPES[t], "court": M.GROUPES_COURTS[t], "explication": M.EXPLICATIONS[t]}
+                                    for t in (M.PRESCRIPTEUR, M.CLIENT_DIRECT)]
 templates.env.globals["STATUTS"] = prospects.STATUTS
 templates.env.globals["NON_PUBLIE"] = NON_PUBLIE
 
@@ -268,7 +271,7 @@ def fiche_cabinet(request: Request, siren: str):
                            for p in f.personnes}
     return afficher(request, "cabinet.html", "prospects", f=f, suivi=suivi,
                     metier=prospects.METIER_AFFICHE.get(f.categorie, f.categorie),
-                    type_affiche="Client direct" if f.type_cible == M.CLIENT_DIRECT else "Prescripteur",
+                    type_affiche=M.GROUPES_COURTS[f.type_cible],
                     refus=ligne["opposition_prospection"] == 1, fiche_registre=ligne["source_url"],
                     couleur=prospects.couleur, liens=liens, liens_personnes=liens_personnes, decideur=decideur,
                     avertissement_site=avertissement_site)

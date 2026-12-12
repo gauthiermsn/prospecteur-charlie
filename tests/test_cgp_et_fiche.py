@@ -68,11 +68,11 @@ def test_cibles_proposees():
     cibles = {c.metier: c for c in cgp.cibles_proposees(["Transmission", "Professions libérales"])}
     assert cibles["notaires"].proposee and cibles["notaires"].raisons == ["transmission"]
     assert cibles["experts-comptables"].raisons == ["transmission", "professions libérales"]
-    assert cibles["medecins"].proposee and cibles["medecins"].groupe == "Clients directs"
-    assert not cibles["agents-immobiliers"].proposee and cibles["agents-immobiliers"].groupe == "Prescripteurs"
+    assert cibles["medecins"].proposee and cibles["medecins"].groupe == "Clients à démarcher"
+    assert not cibles["agents-immobiliers"].proposee and cibles["agents-immobiliers"].groupe == "Partenaires qui vous envoient des clients"
     assert len(cibles) == 9                                          # toutes affichées, cochées ou non
     ordre = [c.groupe for c in cgp.cibles_proposees(["Transmission"])]
-    assert ordre == sorted(ordre, key=lambda g: g != "Prescripteurs")  # prescripteurs d'abord
+    assert ordre == sorted(ordre, key=lambda g: g != "Partenaires qui vous envoient des clients")  # partenaires d'abord
 
 
 def test_sans_specialite_proposition_par_defaut():
