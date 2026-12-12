@@ -32,3 +32,15 @@ def test_groupes_renommes_partout(client_banc):
     assert "Groupe" in entetes and "Type" not in entetes
     valeurs = {feuille.cell(row=r, column=entetes.index("Groupe") + 1).value for r in range(2, feuille.max_row + 1)}
     assert valeurs <= {"Partenaire", "Client à démarcher"} and "Partenaire" in valeurs
+
+
+def test_cles_payantes_rangees_et_fermees(client):
+    page = client.get("/reglages").text
+    debut = page.index('<details class="panneau options-avancees">')
+    bloc = page[debut:page.index("</details>", debut)]
+    assert "Options avancées (payantes)" in bloc
+    assert 'cle-reoon' in bloc and 'cle-serper' in bloc                    # les deux clés sont dans le bloc
+    assert "cle-reoon" not in page[:debut] and "cle-serper" not in page[:debut]
+    assert "Vérifie qu'une adresse e-mail existe vraiment" in bloc.replace("&#39;", "'")
+    assert "Cherche le site de chaque cabinet sur Google" in bloc
+    assert "<details class=\"panneau options-avancees\" open" not in page   # fermé par défaut

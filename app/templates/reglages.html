@@ -15,38 +15,6 @@
 
   <div class="grille-2">
     <section class="panneau">
-      <h2 class="panneau-titre">Vérification des e-mails</h2>
-      <p class="texte-panneau">Sans clé, les adresses restent « publiée », « générale » ou « déduite ». Avec une clé Reoon, elles deviennent « vérifiée », « risquée » ou « invalide ».</p>
-      <label class="etiquette-champ" for="cle-reoon">Clé Reoon (option)</label>
-      <form class="ligne-champ" @submit.prevent="enregistrerCle('reoon')">
-        <input class="champ" id="cle-reoon" type="password" x-model="saisie.reoon" placeholder="Collez votre clé" autocomplete="off">
-        <button class="bouton bouton-plein" type="submit">Enregistrer</button>
-      </form>
-      <p class="etat-ok" x-text="'● Clé : ' + r.cles.reoon + (r.cles.reoon !== 'aucune' ? ' · gardée dans le coffre Windows' : '')"></p>
-      <p class="aide" x-text="r.utilisation.reoon + ' vérification(s) utilisée(s) ce mois-ci'"></p>
-      <form class="ligne-champ" @submit.prevent="enregistrerPlafond()">
-        <label class="aide" for="plafond-reoon">Adresses vérifiées au plus par recherche</label>
-        <input class="champ champ-court" id="plafond-reoon" type="number" min="0" max="10000" step="1" x-model="r.plafond_reoon">
-        <button class="bouton" type="submit">Enregistrer</button>
-      </form>
-      <p class="aide">Seules les adresses nominatives et déduites sont vérifiées, pas les adresses générales (contact@…).</p>
-      <button type="button" class="lien-ambre" x-show="r.cles.reoon !== 'aucune'" @click="effacerCle('reoon')">Retirer la clé</button>
-    </section>
-
-    <section class="panneau">
-      <h2 class="panneau-titre">Recherche des sites web</h2>
-      <p class="texte-panneau">Le registre officiel ne donne pas les sites. L'outil les cherche d'abord gratuitement (carte libre OpenStreetMap, adresse devinée puis vérifiée). Une clé Serper en trouve beaucoup plus.</p>
-      <label class="etiquette-champ" for="cle-serper">Clé Serper (option)</label>
-      <form class="ligne-champ" @submit.prevent="enregistrerCle('serper')">
-        <input class="champ" id="cle-serper" type="password" x-model="saisie.serper" placeholder="Collez votre clé" autocomplete="off">
-        <button class="bouton bouton-plein" type="submit">Enregistrer</button>
-      </form>
-      <p class="etat-ok" x-text="'● Clé : ' + r.cles.serper + (r.cles.serper !== 'aucune' ? ' · gardée dans le coffre Windows' : '')"></p>
-      <p class="aide" x-text="r.utilisation.serper + ' recherche(s) utilisée(s) ce mois-ci'"></p>
-      <button type="button" class="lien-ambre" x-show="r.cles.serper !== 'aucune'" @click="effacerCle('serper')">Retirer la clé</button>
-    </section>
-
-    <section class="panneau">
       <h2 class="panneau-titre">Votre cabinet</h2>
       <form @submit.prevent="enregistrerCabinet()">
         <div class="champs-2">
@@ -94,6 +62,48 @@
       </div>
     </section>
   </div>
+
+  <details class="panneau options-avancees">
+    <summary>
+      <span class="panneau-titre">Options avancées (payantes)</span>
+      <small class="aide" x-text="(r.cles.reoon !== 'aucune' || r.cles.serper !== 'aucune') ? 'une clé est enregistrée' : 'aucune clé : l\'outil marche sans'"></small>
+    </summary>
+    <p class="texte-panneau">Facultatif. Chaque service vous demande de créer votre propre compte ; il est payant au-delà des essais offerts. Votre clé reste sur cet ordinateur, dans le coffre Windows.</p>
+    <div class="grille-2">
+      <div class="option-payante">
+      <h3 class="panneau-titre">Clé Reoon : vérifier les e-mails</h3>
+      <p class="texte-panneau">Vérifie qu'une adresse e-mail existe vraiment avant que vous écriviez. Sans clé, l'adresse reste « publiée », « générale » ou « déduite ».</p>
+      <label class="etiquette-champ" for="cle-reoon">Clé Reoon (option)</label>
+      <form class="ligne-champ" @submit.prevent="enregistrerCle('reoon')">
+        <input class="champ" id="cle-reoon" type="password" x-model="saisie.reoon" placeholder="Collez votre clé" autocomplete="off">
+        <button class="bouton bouton-plein" type="submit">Enregistrer</button>
+      </form>
+      <p class="etat-ok" x-text="'● Clé : ' + r.cles.reoon + (r.cles.reoon !== 'aucune' ? ' · gardée dans le coffre Windows' : '')"></p>
+      <p class="aide" x-text="r.utilisation.reoon + ' vérification(s) utilisée(s) ce mois-ci'"></p>
+      <form class="ligne-champ" @submit.prevent="enregistrerPlafond()">
+        <label class="aide" for="plafond-reoon">Adresses vérifiées au plus par recherche</label>
+        <input class="champ champ-court" id="plafond-reoon" type="number" min="0" max="10000" step="1" x-model="r.plafond_reoon">
+        <button class="bouton" type="submit">Enregistrer</button>
+      </form>
+      <p class="aide">Seules les adresses nominatives et déduites sont vérifiées, pas les adresses générales (contact@…).</p>
+      <button type="button" class="lien-ambre" x-show="r.cles.reoon !== 'aucune'" @click="effacerCle('reoon')">Retirer la clé</button>
+      </div>
+
+      <div class="option-payante">
+      <h3 class="panneau-titre">Clé Serper : trouver plus de sites</h3>
+      <p class="texte-panneau">Cherche le site de chaque cabinet sur Google, en plus des recherches gratuites (OpenStreetMap, adresse devinée puis vérifiée).</p>
+      <label class="etiquette-champ" for="cle-serper">Clé Serper (option)</label>
+      <form class="ligne-champ" @submit.prevent="enregistrerCle('serper')">
+        <input class="champ" id="cle-serper" type="password" x-model="saisie.serper" placeholder="Collez votre clé" autocomplete="off">
+        <button class="bouton bouton-plein" type="submit">Enregistrer</button>
+      </form>
+      <p class="etat-ok" x-text="'● Clé : ' + r.cles.serper + (r.cles.serper !== 'aucune' ? ' · gardée dans le coffre Windows' : '')"></p>
+      <p class="aide" x-text="r.utilisation.serper + ' recherche(s) utilisée(s) ce mois-ci'"></p>
+      <button type="button" class="lien-ambre" x-show="r.cles.serper !== 'aucune'" @click="effacerCle('serper')">Retirer la clé</button>
+      </div>
+
+    </div>
+  </details>
 </div>
 
 <script>

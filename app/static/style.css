@@ -653,3 +653,15 @@ textarea.champ { resize: vertical; min-height: 70px; }
 .champ-rapide { width: 100%; min-height: 30px; padding: 4px 8px; font-size: 12px; }
 .etat-saisie { display: block; margin-top: 3px; color: var(--secondaire); font-size: 12px; }
 .avertissement { display: block; margin-top: 3px; color: #f0b35a; font-size: 12px; }
+
+/* Réglages : options payantes rangées, fermées par défaut (12/12/2026) */
+.options-avancees { margin-top: 20px; }
+.options-avancees > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.options-avancees[open] > summary { margin-bottom: 12px; }
+.option-payante { min-width: 0; }
+.option-payante + .option-payante { border-left: 1px solid var(--bordure); padding-left: 20px; }
+@media (max-width: 900px) {
+  .option-payante + .option-payante { border-left: 0; padding-left: 0; border-top: 1px solid var(--bordure); padding-top: 16px; }
+}
+.groupe-explication { margin: -4px 0 6px; }
+.groupe-titre { color: var(--accent); font-weight: 600; margin-top: 6px; }
