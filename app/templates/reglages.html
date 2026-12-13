@@ -35,7 +35,7 @@
     <section class="panneau">
       <h2 class="panneau-titre">Vos données</h2>
       <p class="texte-panneau">Tout est enregistré sur cet ordinateur, dans un seul fichier. Rien n'est envoyé à Charlie Club ni à une IA.</p>
-      <p class="aide" x-text="r.cabinets + ' cabinet(s) · ' + r.taille_mo + ' Mo · ' + r.dossier"></p>
+      <p class="aide chemin-long" x-text="r.cabinets + ' cabinet(s) · ' + r.taille_mo + ' Mo · ' + r.dossier"></p>
       <form class="ligne-champ" @submit.prevent="changerDossier()">
         <input class="champ" type="text" x-model="dossier" aria-label="Dossier de données" placeholder="C:\Users\vous\Documents\Prospecteur">
         <button class="bouton" type="submit">Changer de dossier</button>

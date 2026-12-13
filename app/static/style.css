@@ -304,7 +304,7 @@ textarea.champ { resize: vertical; min-height: 70px; }
   cursor: pointer;
 }
 .cible span { white-space: nowrap; }
-.cible small { font-size: 11.5px; color: var(--secondaire); text-align: right; }
+.cible small { font-size: 11.5px; color: var(--secondaire); text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .cible:hover { border-color: var(--accent); }
 .cible.cochee { background: var(--accent-sombre); border-color: var(--accent); color: var(--texte); font-weight: 500; }
 
@@ -615,11 +615,6 @@ textarea.champ { resize: vertical; min-height: 70px; }
 /* Un long libellé passe à la ligne au lieu d'être coupé (lot B, Réglages) */
 .bouton { line-height: 1.3; white-space: normal; height: auto; }
 
-.liste-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.liste-sources li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.liste-sources li > div { min-width: 0; flex: 1 1 220px; }
-.liste-sources .aide { margin-top: 2px; }
-
 /* « Qui est qui » (lot B) */
 .fiche-personne { padding: 10px 0; border-top: 1px solid var(--bordure); }
 .fiche-personne:first-of-type { border-top: 0; padding-top: 0; }
@@ -686,3 +681,10 @@ textarea.champ { resize: vertical; min-height: 70px; }
 .supprimer-pastille { border: 1px solid var(--bordure); border-radius: 8px; background: transparent;
   color: var(--secondaire); cursor: pointer; padding: 0 8px; font-size: 15px; }
 .supprimer-pastille:hover, .supprimer-pastille:focus-visible { color: var(--ambre); border-color: var(--ambre); }
+
+/* Petits téléphones : rien ne dépasse à droite (13/12/2026) */
+.chemin-long { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .cible { flex-wrap: wrap; row-gap: 2px; }
+  .cible small { flex: 1 1 100%; text-align: left; }
+}
