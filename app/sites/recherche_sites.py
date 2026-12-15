@@ -34,6 +34,11 @@ SOURCE_OSM = "OpenStreetMap"
 SOURCE_SERPER = "moteur de recherche (Serper)"
 SOURCE_DEVINE = "nom de domaine deviné puis vérifié"
 NON_TROUVE = "non trouvé"
+# Version des règles de recherche des sites. À CHANGER à chaque amélioration : une nouvelle
+# recherche réessaie alors les cabinets « non trouvé » cherchés avec des règles plus anciennes
+# (trouvés et douteux jamais touchés ; suivi et notes sont dans d'autres tables).
+# 2026-12-15 : nom de famille seul pour un entrepreneur individuel (domaines.MODELES_EI).
+REGLES_SITES = "2026-12-15"
 _PAS_DE_CLE = object()  # valeur par défaut : lire la clé dans le coffre
 
 
@@ -65,13 +70,14 @@ class Bilan:
 
 def _a_traiter(connexion: sqlite3.Connection, recherche_id: int) -> list[sqlite3.Row]:
     return connexion.execute(
-        """SELECT c.siren, c.nom, c.categorie, e.latitude, e.longitude, e.commune
+        """SELECT c.siren, c.nom, c.categorie, c.nature_juridique, e.latitude, e.longitude, e.commune
            FROM selections s
            JOIN cabinets c ON c.siren = s.siren
            JOIN etablissements e ON e.siren = c.siren
-           WHERE s.recherche_id = ? AND c.siren NOT IN (SELECT siren FROM sites)
+           WHERE s.recherche_id = ? AND c.siren NOT IN (
+               SELECT siren FROM sites WHERE statut != ? OR COALESCE(regles, '') >= ?)
            GROUP BY c.siren ORDER BY s.rang""",
-        (recherche_id,),
+        (recherche_id, NON_TROUVE, REGLES_SITES),
     ).fetchall()
 
 
@@ -105,10 +111,17 @@ def _dirigeants(connexion, siren) -> list[tuple[str, str]]:
 
 
 def _enregistrer(connexion, siren, statut, url, source, raison):
+    """Nouvelle ligne ; une ligne existante n'est remplacée que si elle était « non trouvé »
+    (nouvel essai après un changement de règles)."""
     connexion.execute(
-        "INSERT OR IGNORE INTO sites VALUES (?, ?, ?, ?, ?, ?, ?)",
+        """INSERT INTO sites (siren, statut, url, domaine, source, raison, lu_le, regles)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(siren) DO UPDATE SET statut = excluded.statut, url = excluded.url,
+               domaine = excluded.domaine, source = excluded.source, raison = excluded.raison,
+               lu_le = excluded.lu_le, regles = excluded.regles
+           WHERE sites.statut = ?""",
         (siren, statut, url, normaliser_domaine(url) if url else None, source, raison,
-         datetime.now().isoformat(timespec="seconds")),
+         datetime.now().isoformat(timespec="seconds"), REGLES_SITES, NON_TROUVE),
     )
     connexion.commit()
 
@@ -133,7 +146,7 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
     cabinets = _a_traiter(connexion, recherche_id)
     bilan.deja_traites = connexion.execute(
         "SELECT COUNT(*) FROM selections WHERE recherche_id = ? AND siren IN (SELECT siren FROM sites)",
-        (recherche_id,)).fetchone()[0]
+        (recherche_id,)).fetchone()[0] - len(cabinets)
     if not cabinets:
         return bilan
 
@@ -215,7 +228,8 @@ async def chercher_sites(connexion: sqlite3.Connection, recherche_id: int, *,
             if deviner:
                 for candidat in domaines.candidats(cab["nom"], cab["categorie"], identite.communes,
                                                    autres_noms=_autres_noms(connexion, cab["siren"]),
-                                                   dirigeants=_dirigeants(connexion, cab["siren"])):
+                                                   dirigeants=_dirigeants(connexion, cab["siren"]),
+                                                   entrepreneur_individuel=cab["nature_juridique"] == "1000"):
                     if normaliser_domaine(candidat) in essayes:
                         continue
                     essayes.add(normaliser_domaine(candidat))

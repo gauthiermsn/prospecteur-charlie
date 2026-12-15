@@ -34,12 +34,13 @@ METIERS = {
                        r"|\badministrateurs? judiciaires?\b|\bjuridique\b",
 }
 
-TYPES_VOIE = {
+TYPES_VOIE = {   # type de voie : ses écritures, en entier ou abrégées (registre : « 11 PL ESQUIROL »)
     "rue": r"rue", "avenue": r"avenue|av", "boulevard": r"boulevard|bd|bld|bvd", "place": r"place|pl",
-    "allee": r"allee|allees", "allees": r"allees|allee", "impasse": r"impasse|imp", "chemin": r"chemin|ch|chem",
-    "route": r"route|rte", "quai": r"quai", "cours": r"cours", "esplanade": r"esplanade", "passage": r"passage",
-    "square": r"square|sq", "voie": r"voie", "rond point": r"rond point", "faubourg": r"faubourg|fbg",
-    "promenade": r"promenade", "grande rue": r"grande rue", "parvis": r"parvis", "residence": r"residence",
+    "allee": r"allee|allees|all", "allees": r"allees|allee|all", "impasse": r"impasse|imp",
+    "chemin": r"chemin|che|ch|chem", "route": r"route|rte", "quai": r"quai|qua", "cours": r"cours|crs",
+    "esplanade": r"esplanade|esp", "passage": r"passage|pas", "square": r"square|sq", "voie": r"voie",
+    "rond point": r"rond point|rpt", "faubourg": r"faubourg|fbg", "promenade": r"promenade|prom",
+    "grande rue": r"grande rue", "parvis": r"parvis", "residence": r"residence|res",
 }
 _PETITS_MOTS = {"de", "du", "des", "la", "le", "les", "d", "l", "et", "a", "au", "aux", "en", "sur", "saint", "st"}
 
@@ -85,7 +86,8 @@ def _rues(adresse: str) -> list[str]:
     texte = re.sub(r"\b\d{5}\b(?!.*\b\d{5}\b).*$", "", texte).strip()   # sans code postal ni commune
     motifs = []
     for type_, variantes in TYPES_VOIE.items():
-        m = re.search(rf"\b{re.escape(type_)}\b ([a-z0-9 ]+)$", texte)
+        # Le type écrit en entier ou abrégé (corrigé le 15/12/2026 : « PL ESQUIROL » n'était pas reconnu)
+        m = re.search(rf"\b(?:{variantes})\b ([a-z0-9 ]+)$", texte)
         if not m:
             continue
         nom_voie = m.group(1).strip()

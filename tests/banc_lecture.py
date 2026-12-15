@@ -195,7 +195,7 @@ def preparer_base(connexion):
                               "VALUES (?, 'personne', ?, ?, 'Gérant', 'banc', '2026-12-08')", (s, nom, prenoms))
         connexion.execute("INSERT INTO recherche_cabinets VALUES (?, ?, NULL, 1.0)", (r, s))
         connexion.execute("INSERT INTO selections VALUES (?, ?, ?, '1,0 km', '2026-12-08')", (r, s, rang))
-        connexion.execute("INSERT INTO sites VALUES (?, 'trouvé', ?, ?, 'banc', 'banc', '2026-12-08')",
+        connexion.execute("INSERT INTO sites (siren, statut, url, domaine, source, raison, lu_le) VALUES (?, 'trouvé', ?, ?, 'banc', 'banc', '2026-12-08')",
                           (s, f"https://{cas['site']}.test/", f"{cas['site']}.test"))
     connexion.commit()
     return r

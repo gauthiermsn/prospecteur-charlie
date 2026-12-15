@@ -366,6 +366,7 @@ COLONNES_AJOUTEES = (
     ("emails", "verifie_par", "TEXT"),
     ("emails", "verifie_le", "TEXT"),
     ("telephones", "douteux", "TEXT"),
+    ("sites", "regles", "TEXT"),    # version des règles (recherche_sites.REGLES_SITES)
 )
 
 

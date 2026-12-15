@@ -372,10 +372,10 @@ def test_nettoyage_simulation_puis_application(base):
     maintenant = datetime.now().isoformat(timespec="seconds")
     ajouter(c, r, "900000330", "EXEMPLEVILLE IMMOBILIER", "agent immobilier", rang=1)
     ajouter(c, r, "900000331", "SCP ESPAGNOLA ET ASSOCIES", "notaire", rang=2)
-    c.execute("INSERT INTO sites VALUES ('900000330', 'trouvé', 'https://metropole.exempleville.test/', "
+    c.execute("INSERT INTO sites (siren, statut, url, domaine, source, raison, lu_le) VALUES ('900000330', 'trouvé', 'https://metropole.exempleville.test/', "
               "'metropole.exempleville.test', ?, 'nom complet du cabinet sur la page (exempleville)', ?)",
               (SOURCE_DEVINE, maintenant))
-    c.execute("INSERT INTO sites VALUES ('900000331', 'trouvé', 'https://espagnola.test/', 'espagnola.test', "
+    c.execute("INSERT INTO sites (siren, statut, url, domaine, source, raison, lu_le) VALUES ('900000331', 'trouvé', 'https://espagnola.test/', 'espagnola.test', "
               "'OpenStreetMap', 'nom du cabinet sur la page', ?)", (maintenant,))
     for siren, adresse in (("900000330", "direction@mairie-exempleville.test"), ("900000331", "contact@espagnola.test"),
                            ("900000331", "support@hebergeur-exemple.test"), ("900000331", "contact@yoursite.com")):

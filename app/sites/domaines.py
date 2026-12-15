@@ -9,6 +9,9 @@ avec la preuve par le SIREN ou la rue). Les domaines qui n'existent pas (DNS) ne
 Un candidat n'est gardé que si la vérification le confirme de façon EXIGEANTE
 (app/sites/preuve.py) : SIREN du cabinet, ou nom + code postal ou rue, sur une même
 page ; une redirection vers un autre domaine est refusée.
+Entrepreneur individuel (nom = « Prénom NOM », cas réel de Toulouse le 15/12/2026 : un avocat
+« MICHEL DIDIER-BALESTIER » sur didier-balestier.fr) : le NOM de famille seul est essayé en premier
+(didier-balestier.fr, didierbalestier.fr, maitre-…, …-avocat, dr-…), jamais un nom très répandu.
 Pas de devinette si le nom n'a aucun mot fort (ville, région, mot courant, nom de
 famille ou prénom très répandu : « TOULOUSE IMMOBILIER », « BA NGUYEN »…).
 """
@@ -40,6 +43,14 @@ MODELES_DIRIGEANT = {
     "notaire": ("maitre-{n}", "etude-{n}", "{n}-notaire", "{p}-{n}-notaire"),
     "avocat": ("maitre-{n}", "{n}-avocat", "avocat-{n}", "{p}-{n}-avocat"),
     "expert-comptable": ("cabinet-{n}", "{n}-expert-comptable"),
+}
+# Entrepreneur individuel : modèles autour du nom de famille seul ({n}), en plus de {n}.fr
+MODELES_EI = {
+    "notaire": ("maitre-{n}", "{n}-notaire", "etude-{n}"),
+    "avocat": ("maitre-{n}", "{n}-avocat", "avocat-{n}", "cabinet-{n}"),
+    "expert-comptable": ("cabinet-{n}", "{n}-expert-comptable"),
+    "médecin": ("docteur-{n}", "dr-{n}"),
+    "dentiste": ("dr-{n}", "cabinet-dentaire-{n}"),
 }
 
 
@@ -109,12 +120,38 @@ def _des_dirigeants(categorie: str, dirigeants, communes) -> list[str]:
     return domaines
 
 
-def candidats(nom: str, categorie: str, communes=(), autres_noms=(), dirigeants=()) -> list[str]:
+def _nom_de_famille(nom_famille: str, communes) -> str | None:
+    """« DIDIER-BALESTIER » → « didier-balestier » ; None si trop court ou très répandu."""
+    n = "-".join(re.findall(r"[a-z0-9]+", simplifier(nom_famille or "")))
+    if len(n.replace("-", "")) < 4 or not mots_forts(nom_famille, communes):
+        return None
+    return n
+
+
+def _de_l_entrepreneur(categorie: str, dirigeants, communes) -> list[str]:
+    """Entrepreneur individuel : le nom de famille seul (le registre donne la personne)."""
+    domaines = []
+    for nom_famille, _prenoms in dirigeants or ():
+        n = _nom_de_famille(nom_famille, communes)
+        if not n:
+            continue
+        domaines.append(f"{n}.fr")
+        if "-" in n:
+            domaines.append(n.replace("-", "") + ".fr")
+        domaines += [modele.format(n=n) + ".fr" for modele in MODELES_EI.get(categorie, ())]
+        domaines += [f"{n}.{sd}" for sd in SOUS_DOMAINES.get(categorie, ())]
+    return domaines
+
+
+def candidats(nom: str, categorie: str, communes=(), autres_noms=(), dirigeants=(),
+              entrepreneur_individuel: bool = False) -> list[str]:
     """Adresses https:// à essayer, 12 au plus, dans l'ordre. Aucune sans mot fort.
 
     autres_noms : enseignes, nom commercial, sigle (registre). dirigeants : [(nom, prénoms)] des
-    dirigeants personnes physiques (utilisés pour les notaires, avocats et experts-comptables)."""
-    domaines = _premiers(nom, categorie, communes)[:PREMIERS]
+    dirigeants personnes physiques (utilisés pour les notaires, avocats et experts-comptables).
+    entrepreneur_individuel : le dirigeant est le cabinet lui-même ; son nom de famille passe en premier."""
+    domaines = _de_l_entrepreneur(categorie, dirigeants, communes) if entrepreneur_individuel else []
+    domaines += _premiers(nom, categorie, communes)[:PREMIERS]
     for autre in autres_noms or ():
         domaines += _premiers(autre, categorie, communes)[:2]
     domaines += _elargis(nom, categorie, communes)
